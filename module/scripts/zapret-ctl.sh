@@ -10,12 +10,13 @@ Z1_DIR="$MODDIR/zapret1"
 Z2_DIR="$MODDIR/zapret2"
 NFQWS1_PID="$RUN_DIR/nfqws.pid"
 NFQWS2_PID="$RUN_DIR/nfqws2.pid"
-UPDATE_STATE="$RUN_DIR/update.state"
+UPDATE_DIR="$RUN_DIR/update"
+UPDATE_JOB="$UPDATE_DIR/job"
 APP_STATE="$RUN_DIR/app-update.state"
 APP_PID="$RUN_DIR/app-update.pid"
 UPDATE_PID="$RUN_DIR/update.pid"
 
-EDITABLE="ENGINE STRATEGY NFQWS_UID BACKEND IFACE TCP_PORTS QUIC_ENABLED GAME_FILTER_TCP GAME_FILTER_UDP BYPASS_PRIVATE BYPASS_VPN CONNTRACK_ACCT AUTO_START BACKUP_LISTS LOG_ENABLED SMART_MODE SMART_FAILS SMART_WINDOW UDP_PORTS APP_MODE APP_LIST AUTO_NETWORK AUTO_NETWORK_START AUTO_STOP_NONE WIFI_IFACE WIFI_ENGINE WIFI_STRATEGY MOBILE_IFACE MOBILE_ENGINE MOBILE_STRATEGY DOH_ENABLED DOH_AUTO_START DOH_PROVIDERS TG_AUTO_START TG_PORT TG_LAN TG_SECRET TG_DEFAULT_DOMAINS TETHER_ENABLED TETHER_MODE TETHER_IFACES TETHER_VPN_IFACE TETHER_KILLSWITCH TETHER_NOPROV TETHER_OFFLOAD_OFF TETHER_TTL TETHER_QUIC_YT APP_QUIC_LIST"
+EDITABLE="ENGINE STRATEGY YT_WS NFQWS_UID BACKEND IFACE TCP_PORTS QUIC_ENABLED GAME_FILTER_TCP GAME_FILTER_UDP BYPASS_PRIVATE BYPASS_VPN CONNTRACK_ACCT AUTO_START BACKUP_LISTS LOG_ENABLED SMART_MODE SMART_FAILS SMART_WINDOW UDP_PORTS APP_MODE APP_LIST AUTO_NETWORK AUTO_NETWORK_START AUTO_STOP_NONE WIFI_IFACE WIFI_ENGINE WIFI_STRATEGY MOBILE_IFACE MOBILE_ENGINE MOBILE_STRATEGY DOH_ENABLED DOH_AUTO_START DOH_PROVIDERS TG_AUTO_START TG_PORT TG_LAN TG_SECRET TG_DEFAULT_DOMAINS TG_TRANSPARENT TG_TRANSPARENT_IFACE TG_TRANSPARENT_PORT TG_SOCKS TG_SOCKS_PORT TG_CF_DOMAIN TG_CF_WORKER_DOMAIN TG_CF_BALANCE TG_CF_DISABLE_TLS TETHER_ENABLED TETHER_MODE TETHER_IFACES TETHER_VPN_IFACE TETHER_KILLSWITCH TETHER_NOPROV TETHER_OFFLOAD_OFF TETHER_TTL TETHER_QUIC_YT APP_QUIC_LIST"
 NET_ROUTE="${ZAPRET_NET_ROUTE:-/proc/net/route}"
 NET_SYS="${ZAPRET_NET_SYS:-/sys/class/net}"
 AUTO_PID="$RUN_DIR/auto.pid"
@@ -36,8 +37,9 @@ is_editable() {
 }
 
 load_conf() {
-    ENGINE="nfqws2"
-    STRATEGY="Default (game filter).txt"
+    ENGINE="nfqws1"
+    STRATEGY="general (ALT).bat"
+    YT_WS="ws-disorder"
     QNUM=200
     FWMARK="0x40000000"
     NFQWS_UID="0:0"
@@ -53,17 +55,15 @@ load_conf() {
     AUTO_NETWORK_START=0
     AUTO_STOP_NONE=1
     WIFI_IFACE=wlan0
-    WIFI_ENGINE=nfqws2
-    WIFI_STRATEGY="Default (game filter).txt"
+    WIFI_ENGINE=nfqws1
+    WIFI_STRATEGY="general (ALT).bat"
     MOBILE_IFACE="rmnet_data+"
     MOBILE_ENGINE=nfqws1
     MOBILE_STRATEGY="general (ALT).bat"
     [ -f "$CONF" ] && . "$CONF"
     GF_TCP=""; GF_UDP=""
-    if [ "$ENGINE" = nfqws1 ]; then
-        [ "$GAME_FILTER_TCP" = 1 ] && GF_TCP="1024-65535"
-        [ "$GAME_FILTER_UDP" = 1 ] && GF_UDP="1024-65535"
-    fi
+    [ "$GAME_FILTER_TCP" = 1 ] && GF_TCP="1024-65535"
+    [ "$GAME_FILTER_UDP" = 1 ] && GF_UDP="1024-65535"
     if [ "$LOG_ENABLED" = 0 ]; then ENGINE_OUT=/dev/null; else ENGINE_OUT="$LOG"; fi
     [ -n "${ZAPRET_OVERRIDE_STRATEGY:-}" ] && STRATEGY="$ZAPRET_OVERRIDE_STRATEGY"
     [ -n "${ZAPRET_OVERRIDE_ENGINE:-}" ] && ENGINE="$ZAPRET_OVERRIDE_ENGINE"
@@ -108,6 +108,62 @@ bat_args() {
         | grep -v '=$'
 }
 
+yt_ws_strings() {
+    YT_OPTS=""
+    YT_PROFILE=""
+    case "$YT_WS" in
+        ws-fake)
+            YT_ACTIONS="--lua-desync=fake:blob=gz:tcp_seq=-10000:tcp_ack=-66000:ip_id=zero:repeats=5 --lua-desync=multidisorder:pos=1,midsld:ip_id=zero"
+            YT_EXTRA="--blob=gz:0x00000000" ;;
+        ws-disorder)
+            YT_ACTIONS="--lua-desync=multidisorder:pos=1,midsld-1:ip_id=zero"
+            YT_EXTRA="" ;;
+        ws-disorder2)
+            YT_ACTIONS="--lua-desync=multidisorder:pos=1,sld+2,midsld+2,endhost-3:ip_id=zero"
+            YT_EXTRA="" ;;
+        *) return 0 ;;
+    esac
+    YT_OPTS="--wf-tcp-empty=1 --ipcache-hostname=1 --lua-init=@$Z2_LUA/wssize-compensate.lua --lua-init=@$Z2_LUA/wssize-retry.lua"
+    [ -n "$YT_EXTRA" ] && YT_OPTS="$YT_OPTS $YT_EXTRA"
+    YT_PROFILE="--name=GooglevideoWS --filter-tcp=443 --hostlist-domains=googlevideo.com --payload=all --in-range=-s1 --lua-desync=wssize_first_retry --lua-desync=wssize_compensate --in-range=x --lua-desync=wssize:wsize=1:scale=1 --payload=tls_client_hello $YT_ACTIONS --new"
+    return 0
+}
+
+bat_tokens2() {
+    yt_ws_strings
+    tr -d '\r' < "$1" | sed '/^[[:space:]]*$/d' \
+        | sed -e ':a' -e '/\^[[:space:]]*$/N;s/\^[[:space:]]*\n/ /;ta' \
+        | grep -i 'winws2\?\.exe' | head -n 1 \
+        | sed -e 's/.*winws2\?\.exe"*//' \
+              -e "s|%BIN%|$3/|g" \
+              -e "s|%LISTS%|$2/|g" \
+              -e "s|%LUA%|$4/|g" \
+              -e "s|%GameFilterTCP%|$5|g" \
+              -e "s|%GameFilterUDP%|$6|g" \
+              -e "s|%YoutubeWSOptions%|$YT_OPTS|g" \
+              -e "s|%YoutubeWSProfile%|$YT_PROFILE|g" \
+              -e 's/\^//g' \
+        | awk '{
+            out = ""; q = 0
+            for (i = 1; i <= length($0); i++) {
+                c = substr($0, i, 1)
+                if (c == "\"") { q = !q; continue }
+                if (!q && (c == " " || c == "\t")) {
+                    if (out != "") { print out; out = "" }
+                    continue
+                }
+                out = out c
+            }
+            if (out != "") print out
+        }' \
+        | sed -e 's/,,*/,/g' -e 's/,$//' -e 's/=,/=/' \
+        | grep -v '=$'
+}
+
+bat_args2() {
+    bat_tokens2 "$@" | grep -v '^--wf-'
+}
+
 b64() {
     if command -v base64 >/dev/null 2>&1; then
         base64 "$@"
@@ -120,9 +176,12 @@ b64() {
 
 Z1_LISTS="$Z1_DIR/lists"
 Z2_LISTS="$Z2_DIR/lists"
+Z2_LUA="$Z2_DIR/lua"
+ZAPRET2_MARK='winws2?\.exe|--lua-init|%LUA%|%YoutubeWS'
 IPSET_FILE="$Z1_LISTS/ipset-all.txt"
 IPSET_BACKUP="$IPSET_FILE.backup"
 IPSET_CUSTOM="$IPSET_FILE.custom"
+IPSET_URL="https://raw.githubusercontent.com/Flowseal/zapret-discord-youtube/refs/heads/main/.service/ipset-service.txt"
 UPLOAD_FILE="$RUN_DIR/upload.b64"
 UPLOAD_MAX=262144
 
@@ -131,7 +190,7 @@ file_root() {
         lists1) FR_DIR="$Z1_LISTS"; FR_EXT=txt ;;
         lists2) FR_DIR="$Z2_LISTS"; FR_EXT=txt ;;
         strat1) FR_DIR="$Z1_DIR";   FR_EXT=bat ;;
-        strat2) FR_DIR="$Z2_DIR/presets"; FR_EXT=txt ;;
+        strat2) FR_DIR="$Z2_DIR";   FR_EXT=bat ;;
         *) die "unknown editor root: $1" ;;
     esac
 }
@@ -155,8 +214,8 @@ file_import_one() {
     if [ "$root" = strat1 ] && ! tr -d '\r' < "$src" | grep -qi 'winws\.exe'; then
         die "$base is not a zapret 1 strategy: no winws.exe line"
     fi
-    if [ "$root" = strat2 ] && ! tr -d '\r' < "$src" | grep -q '^[[:space:]]*--'; then
-        die "$base is not a zapret 2 preset: no --option lines"
+    if [ "$root" = strat2 ] && ! tr -d '\r' < "$src" | grep -qiE "$ZAPRET2_MARK"; then
+        die "$base is not a zapret 2 strategy: no winws2.exe, --lua-init or %LUA% line"
     fi
     stem="${base%.*}"
     name="$base"
@@ -268,6 +327,9 @@ cmd_file() {
             if [ "$root" = strat1 ]; then
                 printf '%s\n' '@echo off' 'cd /d "%~dp0"' 'set "BIN=%~dp0bin\"' 'set "LISTS=%~dp0lists\"' > "$FR_DIR/$name"
                 printf '%s\n' 'start "zapret" /min "%BIN%winws.exe" --filter-tcp=80,443 --dpi-desync=fake --dpi-desync-repeats=6' >> "$FR_DIR/$name"
+            elif [ "$root" = strat2 ]; then
+                printf '%s\n' '@echo off' 'cd /d "%~dp0"' 'set "BIN=%~dp0bin\"' 'set "LISTS=%~dp0lists\"' 'set "LUA=%~dp0lua\"' > "$FR_DIR/$name"
+                printf '%s\n' 'start "zapret" /min "%BIN%winws2.exe" --wf-tcp-out=80,443 --lua-init=@"%LUA%blobs.lua" --lua-init=@"%LUA%zapret-lib.lua" --lua-init=@"%LUA%zapret-antidpi.lua" --name="TLS" --filter-tcp=80,443 --hostlist="%LISTS%list-general.txt" --payload=tls_client_hello --lua-desync=fake:blob=fake_default_tls:tcp_ts=-600000:repeats=6 --lua-desync=fakedsplit:tcp_ts=-600000:repeats=6' >> "$FR_DIR/$name"
             else
                 : > "$FR_DIR/$name"
             fi
@@ -323,9 +385,46 @@ ipset_current() {
     echo custom
 }
 
+ipset_fetch() {
+    if command -v curl >/dev/null 2>&1; then
+        capath=""
+        [ -d /system/etc/security/cacerts ] && capath="--capath /system/etc/security/cacerts"
+        curl -fsSL --connect-timeout 6 --max-time 30 $capath -o "$2" "$1"
+    elif [ -x "$BB" ]; then
+        "$BB" wget -q -T 15 -O "$2" "$1"
+    else
+        return 99
+    fi
+}
+
+ipset_update() {
+    [ -d "$Z1_LISTS" ] || [ -d "$Z2_LISTS" ] || die "Flowseal lists are not installed; run Update first"
+    mkrun
+    tmp="$RUN_DIR/ipset-service.tmp"
+    got=""
+    for url in $(app_candidates "$IPSET_URL"); do
+        if ipset_fetch "$url" "$tmp" && [ -s "$tmp" ]; then got=1; break; fi
+    done
+    if [ -z "$got" ]; then rm -f "$tmp"; die "download failed on all mirrors"; fi
+    if ! grep -q '[^[:space:]]' "$tmp"; then rm -f "$tmp"; die "the downloaded IPSet list is empty"; fi
+    if [ -d "$Z1_LISTS" ]; then
+        if [ "$(ipset_current)" = custom ] && [ -f "$IPSET_FILE" ]; then
+            cp -f "$IPSET_FILE" "$IPSET_CUSTOM"
+        fi
+        cp -f "$tmp" "$IPSET_FILE" && cp -f "$tmp" "$IPSET_BACKUP" || die "cannot write the zapret 1 IPSet list"
+    fi
+    if [ -d "$Z2_LISTS" ]; then
+        cp -f "$tmp" "$Z2_LISTS/ipset-all.txt" || die "cannot write the zapret 2 IPSet list"
+    fi
+    rm -f "$tmp"
+    mlog ctl INFO "ipset lists updated from the repository"
+    echo "IPSet lists updated from the repository (zapret 1 mode: loaded)"
+}
+
 cmd_ipset() {
     case "${1:-}" in
         get) ipset_current ;;
+        update) ipset_update ;;
         set)
             mode="${2:-}"
             [ -d "$Z1_LISTS" ] || die "zapret1 lists are not installed; run Update first"
@@ -348,18 +447,27 @@ cmd_ipset() {
             mlog ctl INFO "ipset mode set to $mode"
             echo "ipset=$mode"
             ;;
-        *) die "ipset subcommand: get | set MODE" ;;
+        *) die "ipset subcommand: get | set MODE | update" ;;
     esac
 }
 
 ensure_active_fakes() {
-    [ -d "$Z1_DIR/bin" ] || return 0
+    fdir="${1:-$Z1_DIR}/bin"
+    [ -d "$fdir" ] || return 0
     for active in ACTIVE_DISCORD_UDP.bin ACTIVE_GAME_UDP.bin; do
-        [ -f "$Z1_DIR/bin/$active" ] && continue
-        src="$Z1_DIR/bin/quic_initial_www_google_com.bin"
-        [ -f "$src" ] || src=$(for f in "$Z1_DIR/bin"/*.bin; do [ -f "$f" ] && echo "$f" && break; done)
-        [ -n "$src" ] && cp -f "$src" "$Z1_DIR/bin/$active" && mlog engine INFO "created default $active"
+        [ -f "$fdir/$active" ] && continue
+        src="$fdir/quic_initial_www_google_com.bin"
+        [ -f "$src" ] || src=$(for f in "$fdir"/*.bin; do [ -f "$f" ] && echo "$f" && break; done)
+        [ -n "$src" ] && cp -f "$src" "$fdir/$active" && mlog engine INFO "created default $active in $fdir"
     done
+    return 0
+}
+
+ensure_user_lists() {
+    mkdir -p "$1" 2>/dev/null
+    [ -s "$1/ipset-exclude-user.txt" ] || printf '%s\n' '203.0.113.113/32' > "$1/ipset-exclude-user.txt" 2>/dev/null
+    [ -s "$1/list-general-user.txt" ] || printf '%s\n%s\n' '# Never leave this file empty' 'domain.example.abc' > "$1/list-general-user.txt" 2>/dev/null
+    [ -s "$1/list-exclude-user.txt" ] || printf '%s\n' 'domain.example.abc' > "$1/list-exclude-user.txt" 2>/dev/null
     return 0
 }
 
@@ -398,6 +506,11 @@ cmd_fakes() {
             case "$name" in ""|.*|*/*|*..*|ACTIVE_*) die "invalid fake name" ;; esac
             [ -f "$Z1_DIR/bin/$name" ] || die "no such fake: $name"
             cp -f "$Z1_DIR/bin/$name" "$Z1_DIR/bin/$active" || die "could not replace the active fake"
+            if [ -d "$Z2_DIR/bin" ]; then
+                z2src="$Z2_DIR/bin/$name"
+                [ -f "$z2src" ] || z2src="$Z1_DIR/bin/$name"
+                cp -f "$z2src" "$Z2_DIR/bin/$active" 2>/dev/null
+            fi
             mlog ctl INFO "active $target fake set to $name"
             echo "$target=$name"
             ;;
@@ -406,43 +519,17 @@ cmd_fakes() {
 }
 
 TAB="$(printf '\t')"
-BOM="$(printf '\357\273\277')"
-
-preset_tokens() {
-    tr -d '\r' < "$1" | sed -e "1s/^$BOM//" \
-        | sed -e ':a' -e '/\^[[:space:]]*$/N;s/\^[[:space:]]*\n/ /;ta' \
-        | grep -v -e '^[[:space:]]*#' -e '^[[:space:]]*::' -e '^[[:space:]]*[Rr][Ee][Mm][[:space:]]' \
-        | sed -e 's/"//g' -e 's/^[[:space:]]*//' \
-        | tr -s " $TAB" '\n' | grep -v '^$'
-}
-
-preset_argv() {
-    group_filled=0
-    pending_new=0
-    preset_tokens "$1" | while IFS= read -r tok; do
-        case "$tok" in
-            --wf-*|--dpi-desync*) continue ;;
-            --new) pending_new=$group_filled; continue ;;
-        esac
-        if [ "$pending_new" = 1 ]; then
-            echo "--new"
-            pending_new=0
-        fi
-        echo "$tok"
-        group_filled=1
-    done
-}
-
-preset_ports() {
-    preset_tokens "$1" | grep -E "^--(wf|filter)-$2(-in|-out)?=[0-9,-]+\$" \
-        | sed 's/^[^=]*=//' | tr ',' '\n' | grep -v '^$' | sort -u | tr '\n' ',' | sed 's/,$//'
-}
-
 bat_ports() {
     tr -d '\r' < "$1" | sed '/^[[:space:]]*$/d' \
         | sed -e ':a' -e '/\^[[:space:]]*$/N;s/\^[[:space:]]*\n/ /;ta' \
         | grep -i 'winws\.exe' | head -n 1 | tr -s " $TAB" '\n' \
         | grep -E "^--wf-$2=[0-9,%A-Za-z-]+" | sed 's/^[^=]*=//' | sed 's/%[A-Za-z]*%//g' \
+        | tr ',' '\n' | grep -E '^[0-9-]+$' | sort -u | tr '\n' ',' | sed 's/,$//'
+}
+
+bat_ports2() {
+    bat_tokens2 "$1" "$Z2_LISTS" "$Z2_DIR/bin" "$Z2_LUA" "$GF_TCP" "$GF_UDP" \
+        | grep -E "^--wf-$2(-in|-out)?=[0-9,-]+\$" | sed 's/^[^=]*=//' \
         | tr ',' '\n' | grep -E '^[0-9-]+$' | sort -u | tr '\n' ',' | sed 's/,$//'
 }
 
@@ -452,9 +539,7 @@ start_nfqws1() {
     bat="$Z1_DIR/$STRATEGY"
     [ -f "$bat" ] || { mlog engine ERROR "strategy not found: $STRATEGY; run Update components"; return 1; }
 
-    for uf in list-general-user.txt list-exclude-user.txt ipset-exclude-user.txt; do
-        [ -f "$Z1_DIR/lists/$uf" ] || : > "$Z1_DIR/lists/$uf" 2>/dev/null
-    done
+    ensure_user_lists "$Z1_DIR/lists"
 
     ensure_active_fakes
     set -- --qnum="$QNUM" --dpi-desync-fwmark="$FWMARK" --uid="$NFQWS_UID"
@@ -510,42 +595,45 @@ start_nfqws1() {
 start_nfqws2() {
     BIN="$MODDIR/bin/nfqws2"
     [ -x "$BIN" ] || { mlog engine ERROR "nfqws2 is not installed; run Update components"; return 1; }
-    preset="$Z2_DIR/presets/$STRATEGY"
-    [ -f "$preset" ] && [ ! -L "$preset" ] || { mlog engine ERROR "preset not found: $STRATEGY; run Update components"; return 1; }
+    bat="$Z2_DIR/$STRATEGY"
+    [ -f "$bat" ] && [ ! -L "$bat" ] || { mlog engine ERROR "strategy not found: $STRATEGY; run Update components"; return 1; }
 
+    ensure_active_fakes "$Z2_DIR"
+    ensure_user_lists "$Z2_LISTS"
     set -- --qnum="$QNUM" --fwmark="$FWMARK" --uid="$NFQWS_UID"
     n_opts=0
     argfile="$RUN_DIR/nfqws2.args"
     mkrun
-    preset_argv "$preset" > "$argfile"
+    bat_args2 "$bat" "$Z2_LISTS" "$Z2_DIR/bin" "$Z2_LUA" "$GF_TCP" "$GF_UDP" > "$argfile"
     while IFS= read -r line; do
         [ -n "$line" ] || continue
         set -- "$@" "$line"
         n_opts=$((n_opts + 1))
     done < "$argfile"
     if [ "$n_opts" -eq 0 ]; then
-        mlog engine ERROR "no options could be read from $STRATEGY ($(wc -c < "$preset" 2>/dev/null) bytes); first lines:"
-        head -n 3 "$preset" | tr -d '\r' | cut -c1-120 | while IFS= read -r l; do mlog engine ERROR "  | $l"; done
+        mlog engine ERROR "no options could be read from $STRATEGY"
         return 1
     fi
-    mlog engine INFO "preset $STRATEGY compiled to $n_opts options"
+    mlog engine INFO "$STRATEGY compiled to $n_opts options (YouTube WS: $YT_WS)"
 
     cd "$Z2_DIR" || { mlog engine ERROR "zapret2 directory missing"; return 1; }
+    EXEDIR="$Z2_DIR"
+    export EXEDIR
     mkrun
     if ! "$BIN" --dry-run "$@" >"$RUN_DIR/dryrun.log" 2>&1; then
-        mlog engine ERROR "nfqws2 rejected preset $STRATEGY (dry-run):"
+        mlog engine ERROR "nfqws2 rejected strategy $STRATEGY (dry-run):"
         tail -n 20 "$RUN_DIR/dryrun.log" >> "$ENGINE_OUT"
-        echo "nfqws2 rejected preset $STRATEGY: $(tail -n 1 "$RUN_DIR/dryrun.log")"
+        echo "nfqws2 rejected strategy $STRATEGY: $(tail -n 1 "$RUN_DIR/dryrun.log")"
         return 1
     fi
-    mlog engine INFO "nfqws2 dry-run accepted the preset"
+    mlog engine INFO "nfqws2 dry-run accepted the strategy"
 
     rm -f "$NFQWS2_PID"
     "$BIN" --daemon --pidfile="$NFQWS2_PID" "$@" >>"$ENGINE_OUT" 2>&1
     n=0
     while [ "$n" -lt 100 ]; do
         if pid_alive "$NFQWS2_PID"; then
-            mlog engine INFO "nfqws2 running (pid $(cat "$NFQWS2_PID"), preset $STRATEGY)"
+            mlog engine INFO "nfqws2 running (pid $(cat "$NFQWS2_PID"), strategy $STRATEGY)"
             return 0
         fi
         n=$((n + 1))
@@ -704,9 +792,9 @@ cmd_start() {
     ZAPRET_EXTRA_UDP=""
     case "$ENGINE" in
         nfqws2)
-            if [ -f "$Z2_DIR/presets/$STRATEGY" ]; then
-                ZAPRET_EXTRA_TCP=$(preset_ports "$Z2_DIR/presets/$STRATEGY" tcp)
-                ZAPRET_EXTRA_UDP=$(preset_ports "$Z2_DIR/presets/$STRATEGY" udp)
+            if [ -f "$Z2_DIR/$STRATEGY" ]; then
+                ZAPRET_EXTRA_TCP=$(bat_ports2 "$Z2_DIR/$STRATEGY" tcp)
+                ZAPRET_EXTRA_UDP=$(bat_ports2 "$Z2_DIR/$STRATEGY" udp)
             fi ;;
         nfqws1)
             if [ -f "$Z1_DIR/$STRATEGY" ]; then
@@ -778,14 +866,13 @@ cmd_status() {
     fi
     sh "$FW" status 2>/dev/null
     if engine_running; then echo "nfqws_running=1"; else echo "nfqws_running=0"; fi
-    for c in nfqws1 nfqws2 presets dnscrypt tgws; do
+    for c in nfqws1 nfqws2 dnscrypt tgws; do
         [ -f "$RUN_DIR/$c.version" ] && echo "${c}_version=$(cat "$RUN_DIR/$c.version")"
     done
     dns=$(private_dns_cached)
     printf '%s\n' "$dns" | sed -n -e 's/^mode=/dns_mode=/p' -e 's/^host=/dns_host=/p'
     echo "doh_running=$(doh_running && echo 1 || echo 0)"
     echo "doh_count=$(doh_normalize "$(conf_get DOH_PROVIDERS)" | wc -w | tr -d ' ')"
-    echo "presets_count=$(count_files "$Z2_DIR/presets" '*.txt')"
     echo "strategies_count=$(count_files "$Z1_DIR" '*.bat')"
     return 0
 }
@@ -819,9 +906,11 @@ cmd_set() {
         STRATEGY)
             case "$v" in ""|*/*|*..*) die "invalid strategy name" ;; esac
             load_conf
-            d="$Z2_DIR/presets"
+            d="$Z2_DIR"
             [ "$ENGINE" = nfqws1 ] && d="$Z1_DIR"
             [ -f "$d/$v" ] || die "strategy not installed: $v" ;;
+        YT_WS)
+            case "$v" in disabled|ws-fake|ws-disorder|ws-disorder2) ;; *) die "YT_WS must be disabled, ws-fake, ws-disorder or ws-disorder2" ;; esac ;;
         NFQWS_UID)
             case "$v" in ""|*[!0-9:]*) die "NFQWS_UID must look like 0:0" ;; esac ;;
         AUTO_NETWORK_START|AUTO_STOP_NONE)
@@ -854,6 +943,18 @@ cmd_set() {
             case "$v" in ""|*[!A-Za-z0-9._+*-]*) die "invalid VPN interface name" ;; esac ;;
         APP_QUIC_LIST)
             case "$v" in *[!A-Za-z0-9._,]*) die "APP_QUIC_LIST may only contain package names, UIDs and commas" ;; esac ;;
+        TG_TRANSPARENT|TG_SOCKS|TG_CF_BALANCE|TG_CF_DISABLE_TLS)
+            case "$v" in 0|1) ;; *) die "$k must be 0 or 1" ;; esac ;;
+        TG_TRANSPARENT_IFACE)
+            case "$v" in ""|*[!A-Za-z0-9._+,-]*) die "TG_TRANSPARENT_IFACE must be comma-separated interface names" ;; esac ;;
+        TG_TRANSPARENT_PORT)
+            case "$v" in ""|*[!0-9]*) [ -z "$v" ] || die "TG_TRANSPARENT_PORT must be a port number or empty" ;; esac
+            if [ -n "$v" ]; then [ "$v" -ge 1 ] && [ "$v" -le 65535 ] || die "TG_TRANSPARENT_PORT must be 1-65535"; fi ;;
+        TG_SOCKS_PORT)
+            case "$v" in ""|*[!0-9]*) die "TG_SOCKS_PORT must be a number" ;; esac
+            [ "$v" -ge 1 ] && [ "$v" -le 65535 ] || die "TG_SOCKS_PORT must be 1-65535" ;;
+        TG_CF_DOMAIN|TG_CF_WORKER_DOMAIN)
+            case "$v" in *[!A-Za-z0-9.,-]*) die "$k may only contain domain names and commas" ;; esac ;;
         TG_SECRET)
             case "$v" in *[!0-9a-fA-F]*) die "TG_SECRET must be 32 hex characters" ;; esac
             [ "${#v}" -eq 32 ] || die "TG_SECRET must be 32 hex characters" ;;
@@ -876,7 +977,7 @@ cmd_set() {
             case "$v" in ""|*/*|*..*) die "invalid strategy name" ;; esac
             if [ "$k" = WIFI_STRATEGY ]; then eng_key=WIFI_ENGINE; else eng_key=MOBILE_ENGINE; fi
             eng=$(conf_get "$eng_key")
-            d="$Z2_DIR/presets"
+            d="$Z2_DIR"
             [ "$eng" = nfqws1 ] && d="$Z1_DIR"
             [ -f "$d/$v" ] || die "strategy not installed for ${eng:-nfqws2}: $v" ;;
         *)
@@ -907,7 +1008,7 @@ cmd_strategies() {
     if [ "$ENGINE" = nfqws1 ]; then
         for f in "$Z1_DIR"/*.bat; do [ -f "$f" ] && printf '%s\n' "${f##*/}"; done
     else
-        for f in "$Z2_DIR/presets"/*.txt; do [ -f "$f" ] && printf '%s\n' "${f##*/}"; done
+        for f in "$Z2_DIR"/*.bat; do [ -f "$f" ] && printf '%s\n' "${f##*/}"; done
     fi
     return 0
 }
@@ -925,8 +1026,8 @@ update_busy() {
 cmd_update() {
     tgt="${1:-}"
     case "$tgt" in
-        nfqws1|nfqws2|presets|strategies|dnscrypt|tgws|all) ;;
-        *) die "update target must be nfqws1, nfqws2, presets, strategies, dnscrypt, tgws or all" ;;
+        nfqws1|nfqws2|strategies|dnscrypt|tgws|all) ;;
+        *) die "update target must be nfqws1, nfqws2, strategies, dnscrypt, tgws or all" ;;
     esac
     if update_busy; then
         echo "an update is already running; wait for it to finish"
@@ -950,48 +1051,89 @@ cmd_update_cancel() {
     pkill -P "$pid" 2>/dev/null
     kill "$pid" 2>/dev/null
     rm -f "$UPDATE_PID"
-    if [ -f "$UPDATE_STATE" ]; then
-        sed 's/^state=running/state=cancelled/; s/^message=.*/message=cancelled by user/' "$UPDATE_STATE" > "$UPDATE_STATE.tmp" && mv -f "$UPDATE_STATE.tmp" "$UPDATE_STATE"
+    for f in "$UPDATE_DIR"/*.item; do
+        [ -f "$f" ] || continue
+        st=$(sed -n 's/^state=//p' "$f" | head -n 1)
+        case "$st" in
+            queued|running) printf 'state=cancelled\nmsg=cancelled by user\nupdated=%s\n' "$(date +%s)" > "$f" ;;
+        esac
+    done
+    if [ -f "$UPDATE_JOB" ]; then
+        sed 's/^state=running$/state=cancelled/' "$UPDATE_JOB" > "$UPDATE_JOB.tmp" && mv -f "$UPDATE_JOB.tmp" "$UPDATE_JOB"
     fi
     mlog ctl WARN "update cancelled by user"
     echo "update cancelled"
 }
 
+cmd_uninstall() {
+    tgt="${1:-}"
+    case "$tgt" in
+        nfqws1|nfqws2|strategies|dnscrypt|tgws) ;;
+        *) die "uninstall target must be nfqws1, nfqws2, strategies, dnscrypt or tgws" ;;
+    esac
+    if update_busy; then
+        echo "an update is already running; wait for it to finish"
+        return 1
+    fi
+    case "$tgt" in
+        nfqws1|nfqws2|strategies)
+            if engine_running; then echo "stop zapret before uninstalling $tgt"; return 1; fi ;;
+        dnscrypt)
+            if doh_running; then echo "stop the DoH proxy before uninstalling dnscrypt-proxy"; return 1; fi ;;
+        tgws)
+            if tg_running; then echo "stop the TG proxy before uninstalling tg-ws-proxy"; return 1; fi ;;
+    esac
+    case "$tgt" in
+        nfqws1)    rm -f "$MODDIR/bin/nfqws" "$RUN_DIR/nfqws1.version" ;;
+        nfqws2)    rm -f "$MODDIR/bin/nfqws2" "$RUN_DIR/nfqws2.version" ;;
+        dnscrypt)  rm -f "$MODDIR/bin/dnscrypt-proxy" "$RUN_DIR/dnscrypt.version" ;;
+        tgws)      rm -f "$MODDIR/bin/tg-ws-proxy" "$RUN_DIR/tgws.version" ;;
+        strategies)
+            rm -f "$Z1_DIR"/general*.bat "$Z2_DIR"/general*.bat
+            rm -rf "$Z2_DIR/lua"
+            rm -f "$RUN_DIR/strategies.version" "$RUN_DIR/strategies1.version"
+            ;;
+    esac
+    mlog ctl INFO "uninstalled $tgt"
+    echo "uninstalled $tgt"
+}
+
 cmd_update_status() {
-    st=idle; tgt=""; step=""; msg=""; file=""; done=""; started=""; updated=""
-    if [ -f "$UPDATE_STATE" ]; then
+    st=idle; tgt=""; cur=""; started=""
+    if [ -f "$UPDATE_JOB" ]; then
         while IFS= read -r line; do
             case "$line" in
                 state=*)   st="${line#state=}" ;;
                 target=*)  tgt="${line#target=}" ;;
-                step=*)    step="${line#step=}" ;;
-                message=*) msg="${line#message=}" ;;
-                file=*)    file="${line#file=}" ;;
-                done=*)    done="${line#done=}" ;;
+                current=*) cur="${line#current=}" ;;
                 started=*) started="${line#started=}" ;;
-                updated=*) updated="${line#updated=}" ;;
             esac
-        done < "$UPDATE_STATE"
+        done < "$UPDATE_JOB"
     fi
+    stale=0
     if [ "$st" = running ] && ! update_busy; then
-        st=error
-        msg="the update process stopped unexpectedly; see zapret.log"
-        mlog ctl ERROR "$msg"
+        st=failed
+        stale=1
+        mlog ctl ERROR "update process stopped unexpectedly"
     fi
-    bytes=0
-    [ -n "$file" ] && [ -f "$file" ] && bytes=$(wc -c < "$file" 2>/dev/null)
     now=$(date +%s)
-    elapsed=0
-    [ -n "$started" ] && elapsed=$((now - started))
     echo "update_state=$st"
     echo "update_target=$tgt"
-    echo "update_step=$step"
-    echo "update_message=$msg"
-    echo "update_done=$done"
-    echo "update_file=$(basename "$file" 2>/dev/null)"
-    echo "update_bytes=${bytes:-0}"
-    echo "update_elapsed=$elapsed"
-    echo "update_idle_s=$((now - ${updated:-$now}))"
+    echo "update_current=$cur"
+    echo "update_elapsed=$(( now - ${started:-$now} ))"
+    for n in strategies nfqws1 nfqws2 dnscrypt tgws; do
+        is=""; im=""
+        if [ -f "$UPDATE_DIR/$n.item" ]; then
+            is=$(sed -n 's/^state=//p' "$UPDATE_DIR/$n.item" | head -n 1)
+            im=$(sed -n 's/^msg=//p' "$UPDATE_DIR/$n.item" | head -n 1)
+        fi
+        if [ "$stale" = 1 ] && { [ "$is" = running ] || [ "$is" = queued ]; }; then
+            is=failed
+            im="update process stopped"
+        fi
+        echo "item_$n=$is"
+        echo "item_${n}_msg=$im"
+    done
 }
 
 bc_busy() {
@@ -1007,14 +1149,10 @@ cmd_blockcheck() {
             fi
             n="${2:-15}"
             case "$n" in *[\;\$\`\"\'\\]*|*..*|*/*) die "preset selection contains characters that are not allowed" ;; esac
-            dns_opt="${3:-auto}"
-            eng_opt="${4:-}"
+            eng_opt="${3:-}"
             case "$eng_opt" in ""|nfqws1|nfqws2) ;; *) die "engine must be nfqws1 or nfqws2" ;; esac
-            case "$dns_opt" in auto|doh|dot) ;; *) die "DNS option must be auto, doh or dot" ;; esac
-            svc_opt="${5:-}"
-            case "$svc_opt" in *[!a-z0-9,]*) die "services must be keys from config/services.txt, separated by commas" ;; esac
-            per_opt="${6:-}"
-            case "$per_opt" in ""|*[!0-9]*) [ -z "$per_opt" ] || die "domains per hostlist must be a number" ;; esac
+            svc_opt="${4:-}"
+            case "$svc_opt" in *[!a-z0-9,]*) die "services must be keys from config/blockcheck-targets.txt, separated by commas" ;; esac
             mkrun
             rm -f "$BC_RESULTS" "$RUN_DIR/blockcheck.raw"
             was=0
@@ -1024,7 +1162,7 @@ cmd_blockcheck() {
                 stop_engines
                 sh "$FW" stop >/dev/null 2>&1
             fi
-            mlog ctl INFO "blockcheck requested (presets=$n, dns=$dns_opt, engine=${eng_opt:-config}, services=${svc_opt:-none})"
+            mlog ctl INFO "blockcheck requested (presets=$n, engine=${eng_opt:-config}, services=${svc_opt:-default})"
             {
                 echo "engine=$(conf_get ENGINE)"
                 echo "state=running"
@@ -1037,7 +1175,7 @@ cmd_blockcheck() {
                 echo "started=$(date +%s)"
                 echo "updated=$(date +%s)"
             } > "$BC_STATE"
-            ZAPRET_IGNORE_PROFILE=1 ZAPRET_BC_RESTORE="$was" MLOG_ECHO=0 sh "$MODDIR/scripts/blockcheck.sh" run "$n" "$dns_opt" "$eng_opt" "$svc_opt" "$per_opt" >/dev/null 2>&1 </dev/null &
+            ZAPRET_IGNORE_PROFILE=1 ZAPRET_BC_RESTORE="$was" MLOG_ECHO=0 sh "$MODDIR/scripts/blockcheck.sh" run "$n" "$eng_opt" "$svc_opt" >/dev/null 2>&1 </dev/null &
             echo $! > "$BC_PID"
             echo "blockcheck started (pid $!)"
             ;;
@@ -1210,7 +1348,13 @@ cmd_emergency() {
 }
 
 cmd_bc_services() {
-    tr -d '\r' < "$MODDIR/config/services.txt" 2>/dev/null | grep -v -e '^[[:space:]]*#' -e '^[[:space:]]*$'
+    bc_targets | awk -F'|' '
+        {
+            if (!($1 in label)) { label[$1] = $2; order[++n] = $1 }
+            if (index(" " hosts[$1] " ", " " $5 " ") == 0) hosts[$1] = hosts[$1] (hosts[$1] == "" ? "" : " ") $5
+        }
+        END { for (i = 1; i <= n; i++) print order[i] "|" label[order[i]] "|" hosts[order[i]] }
+    '
 }
 
 cmd_bc_status() {
@@ -1442,19 +1586,11 @@ mirror_gh_ok() {
     return 0
 }
 
-mirror_zapret_ok() {
-    case "$1" in https://?*) ;; *) return 1 ;; esac
-    case "$1" in */) return 1 ;; esac
-    case "$1" in *[!A-Za-z0-9./_~:-]*) return 1 ;; esac
-    return 0
-}
-
 mirrors_save() {
     mkdir -p "$MODDIR/config" 2>/dev/null
     {
         echo "MIRRORS_ENABLED=$1"
         echo "GH_MIRRORS=\"$2\""
-        echo "ZAPRET_MIRRORS=\"$3\""
     } > "$MIRRORS_CONF.tmp" && mv -f "$MIRRORS_CONF.tmp" "$MIRRORS_CONF"
 }
 
@@ -1463,29 +1599,24 @@ cmd_mirrors() {
         get)
             echo "enabled=$MIRRORS_ENABLED"
             echo "github=$GH_MIRRORS"
-            echo "zapret=$ZAPRET_MIRRORS"
             ;;
         enabled)
             case "$2" in 0|1) ;; *) die "enabled must be 0 or 1" ;; esac
-            mirrors_save "$2" "$GH_MIRRORS" "$ZAPRET_MIRRORS"
+            mirrors_save "$2" "$GH_MIRRORS"
             ;;
         save)
             case "$2" in
                 github)
                     for m in $3; do mirror_gh_ok "$m" || die "invalid GitHub mirror: $m"; done
-                    mirrors_save "$MIRRORS_ENABLED" "$3" "$ZAPRET_MIRRORS"
+                    mirrors_save "$MIRRORS_ENABLED" "$3"
                     ;;
-                zapret)
-                    for m in $3; do mirror_zapret_ok "$m" || die "invalid zapret.moe mirror: $m"; done
-                    mirrors_save "$MIRRORS_ENABLED" "$GH_MIRRORS" "$3"
-                    ;;
-                *) die "kind must be github or zapret" ;;
+                *) die "kind must be github" ;;
             esac
             ;;
         reset)
-            mirrors_save "$MIRRORS_ENABLED" "$DEFAULT_GH_MIRRORS" "$DEFAULT_ZAPRET_MIRRORS"
+            mirrors_save "$MIRRORS_ENABLED" "$DEFAULT_GH_MIRRORS"
             ;;
-        *) die "usage: mirrors get | enabled 0|1 | save github|zapret LIST | reset" ;;
+        *) die "usage: mirrors get | enabled 0|1 | save github LIST | reset" ;;
     esac
 }
 
@@ -1523,14 +1654,17 @@ cmd_latest_versions() {
     echo "latest_nfqws1=${t1:-unknown}"
     echo "latest_nfqws2=${t2:-unknown}"
     echo "latest_strategies=${t3:-unknown}"
+    echo "latest_strategies1=$STRAT1_TAG"
     echo "latest_tgws=${t4:-unknown}"
     echo "latest_dnscrypt=${t5:-unknown}"
+    echo "latest_checked=$(date +%s)"
 }
 
 cmd_installed_versions() {
-    for c in nfqws1 nfqws2 strategies presets dnscrypt tgws; do
+    for c in nfqws1 nfqws2 strategies dnscrypt tgws; do
         echo "installed_$c=$(cat "$RUN_DIR/$c.version" 2>/dev/null)"
     done
+    echo "installed_strategies1=$(cat "$RUN_DIR/strategies1.version" 2>/dev/null)"
 }
 
 DOH_PORT=5354
@@ -1666,15 +1800,17 @@ doh_normalize() {
     out=""
     for id in $(echo "$1" | tr ',' ' '); do
         case "$id" in
-            adguard) id=adguard-94-140-14-14-dns-adguard-dns-com ;;
-            controld-ads) id=controld-76-76-2-11-freedns-controld-com-p2 ;;
-            controld-uncensored) id=controld-76-76-2-11-freedns-controld-com-uncensored ;;
-            cloudflare-security) id=cloudflare-security-1-0-0-2-1-0-0-2 ;;
-            quad9) id=quad9-9-9-9-9-dns9-quad9-net-443 ;;
-            cloudflare) id=cloudflare-1-0-0-1-dns-cloudflare-com ;;
+            adguard|adguard-94-140-14-14-dns-adguard-dns-com) id=adguard-dns ;;
+            controld-ads|controld-76-76-2-11-freedns-controld-com-p2) id=controld-76-76-2-11-p2 ;;
+            controld-uncensored|controld-76-76-2-11-freedns-controld-com-uncensored) id=controld-p0 ;;
+            cloudflare|cloudflare-1-0-0-1-dns-cloudflare-com|cloudflare-104-16-249-249-cloudflare-dns-com) id=cloudflare-dns-com ;;
+            quad9|quad9-9-9-9-9-dns9-quad9-net-443) id=quad9-dns ;;
+            custom-*) ;;
+            *) grep -q "^$id|" "$DOH_BASE" 2>/dev/null || continue ;;
         esac
         out="$out${out:+ }$id"
     done
+    [ -n "$out" ] || out="adguard-dns controld-76-76-2-11-p2 cloudflare-dns-com quad9-dns"
     echo "$out"
 }
 
@@ -1858,6 +1994,26 @@ tg_new_secret() {
     od -An -N16 -tx1 /dev/urandom | tr -d ' \n'
 }
 
+tg_feature_args() {
+    a=""
+    if [ "$(conf_get TG_TRANSPARENT)" = 1 ]; then
+        iface=$(conf_get TG_TRANSPARENT_IFACE)
+        a="$a --transparent --transparent-interface ${iface:-br-lan}"
+        tp=$(conf_get TG_TRANSPARENT_PORT)
+        if [ -n "$tp" ]; then a="$a --transparent-port $tp"; fi
+    fi
+    if [ "$(conf_get TG_SOCKS)" = 1 ]; then
+        a="$a --socks-enabled --socks-port $(conf_get TG_SOCKS_PORT)"
+    fi
+    cf=$(conf_get TG_CF_DOMAIN)
+    if [ -n "$cf" ]; then a="$a --cf-domain $cf"; fi
+    cw=$(conf_get TG_CF_WORKER_DOMAIN)
+    if [ -n "$cw" ]; then a="$a --cf-worker-domain $cw"; fi
+    if [ "$(conf_get TG_CF_BALANCE)" = 1 ]; then a="$a --cf-balance"; fi
+    if [ "$(conf_get TG_CF_DISABLE_TLS)" = 1 ]; then a="$a --cf-disable-tls"; fi
+    echo "$a"
+}
+
 cmd_tg_start() {
     [ -f "$TG_BIN" ] || die "tg-ws-proxy is not installed: download tgws in Tools -> Updates"
     chmod 0755 "$TG_BIN" 2>/dev/null
@@ -1878,6 +2034,7 @@ cmd_tg_start() {
     mkrun
     set -- --host "$host" --port "$port" --secret "$secret" --link-ip "$link_ip" --log-file "$TG_LOG"
     if [ "$(conf_get TG_DEFAULT_DOMAINS)" = 1 ]; then set -- "$@" --default-domains; fi
+    set -- "$@" $(tg_feature_args)
     nohup "$TG_BIN" "$@" >/dev/null 2>&1 </dev/null &
     pid=$!
     echo "$pid" > "$TG_PID"
@@ -1895,6 +2052,19 @@ cmd_tg_stop() {
     tg_stop_proc
     mlog ctl INFO "TG WS Proxy stopped"
     echo "TG WS Proxy stopped"
+}
+
+tg_print_link() {
+    [ -x "$TG_BIN" ] || return 0
+    secret=$(conf_get TG_SECRET)
+    [ -n "$secret" ] || return 0
+    link_ip=127.0.0.1
+    if [ "$(conf_get TG_LAN)" = 1 ]; then
+        link_ip=$(tg_lan_ip)
+        [ -n "$link_ip" ] || return 0
+    fi
+    "$TG_BIN" --print-links --port "$(tg_port)" --secret "$secret" --link-ip "$link_ip" 2>/dev/null </dev/null |
+        awk -F'\t' 'NR == 1 { print $3 }'
 }
 
 cmd_tg_status() {
@@ -1915,6 +2085,16 @@ cmd_tg_status() {
     echo "tg_auto=$(conf_get TG_AUTO_START)"
     echo "tg_default=$(conf_get TG_DEFAULT_DOMAINS)"
     echo "tg_host=${host:-127.0.0.1}"
+    echo "tg_link=$(tg_print_link)"
+    echo "tg_transparent=$(conf_get TG_TRANSPARENT)"
+    echo "tg_transparent_iface=$(conf_get TG_TRANSPARENT_IFACE)"
+    echo "tg_transparent_port=$(conf_get TG_TRANSPARENT_PORT)"
+    echo "tg_socks=$(conf_get TG_SOCKS)"
+    echo "tg_socks_port=$(conf_get TG_SOCKS_PORT)"
+    echo "tg_cf_domain=$(conf_get TG_CF_DOMAIN)"
+    echo "tg_cf_worker_domain=$(conf_get TG_CF_WORKER_DOMAIN)"
+    echo "tg_cf_balance=$(conf_get TG_CF_BALANCE)"
+    echo "tg_cf_disable_tls=$(conf_get TG_CF_DISABLE_TLS)"
 }
 
 cmd_tg_log() {
@@ -1925,6 +2105,7 @@ cmd_tg_check() {
     [ -x "$TG_BIN" ] || die "tg-ws-proxy is not installed: download tgws in Tools -> Updates"
     set -- --check --port "$(tg_port)" --secret "$(conf_get TG_SECRET)"
     if [ "$(conf_get TG_DEFAULT_DOMAINS)" = 1 ]; then set -- "$@" --default-domains; fi
+    set -- "$@" $(tg_feature_args)
     if command -v timeout >/dev/null 2>&1; then
         timeout 120 "$TG_BIN" "$@" 2>&1 </dev/null
     else
@@ -1961,7 +2142,7 @@ cmd_doh_status() {
     echo "doh_version=$(cat "$RUN_DIR/dnscrypt.version" 2>/dev/null)"
     echo "doh_port=$DOH_PORT"
     echo "doh_ipv6=$(doh_v6_loopback && echo 1 || echo 0)"
-    echo "doh_errors=$(tail -n 300 "$DOH_LOG" 2>/dev/null | grep -ci 'error\|timeout\|refused\|failed')"
+    echo "doh_errors=$(tail -n 300 "$DOH_LOG" 2>/dev/null | grep -ciE 'error|timeout|refused|failed')"
 }
 
 dns_doh() {
@@ -2223,7 +2404,7 @@ cmd_backup_export() {
     case "$dest" in *..*) die "destination may not contain .." ;; esac
     mkrun
     list=""
-    for p in config/zapret.conf config/blockcheck-domains.txt zapret1/lists zapret2/lists zapret2/presets; do
+    for p in config/zapret.conf config/blockcheck-targets.txt zapret1/lists; do
         [ -e "$MODDIR/$p" ] && list="$list $p"
     done
     [ -n "$list" ] || die "nothing to back up"
@@ -2250,7 +2431,7 @@ cmd_backup_import() {
     bad=$(echo "$entries" | while IFS= read -r e; do
         case "$e" in
             /*|*..*) echo "$e" ;;
-            config/*|zapret1/lists/*|zapret2/lists/*|zapret2/presets/*) ;;
+            config/*|zapret1/lists/*) ;;
             *) echo "$e" ;;
         esac
     done)
@@ -2266,7 +2447,7 @@ cmd_backup_import() {
     ts=$(date +%Y%m%d-%H%M%S)
     [ -f "$CONF" ] && cp -f "$CONF" "$CONF.bak-$ts"
     [ -d "$tmpd/config" ] && cp -f "$tmpd/config/"* "$MODDIR/config/" 2>/dev/null
-    for d in zapret1/lists zapret2/lists zapret2/presets; do
+    for d in zapret1/lists; do
         if [ -d "$tmpd/$d" ]; then
             mkdir -p "$MODDIR/$d" && cp -rf "$tmpd/$d/." "$MODDIR/$d/"
         fi
@@ -2303,7 +2484,7 @@ cmd_bc_report() {
     echo "=== zapret-ksu Blockcheck report ==="
     echo "module_version=$(sed -n 's/^version=//p' "$MODDIR/module.prop")"
     cmd_bc_status
-    echo "--- results: name|score|max|http|tls12|tls13|quic|avg_ms|note|dom_ok|dom_total|dns|domains (comma-separated)|rating (per mille) ---"
+    echo "--- results: name|ok|checks|http|tls12|tls13|quic|avg_ms|note|ping_ok|ping_total|domains (comma-separated) ---"
     bc_results
     echo "--- blockcheck.log ---"
     if [ -f "$RUN_DIR/blockcheck.log" ]; then tail -n 400 "$RUN_DIR/blockcheck.log"; else echo "(no log yet)"; fi
@@ -2497,8 +2678,67 @@ cmd_whitelist_check() {
 
 dns_merge_providers
 
+conf_put() {
+    f="$MODDIR/config/zapret.conf"
+    tmp="$f.migrate.tmp"
+    if grep -q "^$1=" "$f" 2>/dev/null; then
+        sed "s|^$1=.*|$1=\"$2\"|" "$f" > "$tmp" && mv -f "$tmp" "$f"
+    else
+        echo "$1=\"$2\"" >> "$f"
+    fi
+}
+
+cmd_migrate() {
+    mkrun
+    changed=0
+    for d in "$Z2_DIR/presets" /data/adb/zapret-ksu-data/zapret2/presets; do
+        if [ -e "$d" ]; then rm -rf "$d"; changed=1; fi
+    done
+    for f in "$RUN_DIR/presets.version" "$RUN_DIR/doh-providers.merged" "$RUN_DIR/doh-ips.txt" "$RUN_DIR/private-dns.cache" /data/adb/zapret-ksu-data/run/presets.version; do
+        if [ -e "$f" ]; then rm -f "$f"; changed=1; fi
+    done
+    if mconf_has ZAPRET_MIRRORS; then
+        mirrors_save "$MIRRORS_ENABLED" "$GH_MIRRORS"
+        changed=1
+    fi
+    for pair in ENGINE:STRATEGY WIFI_ENGINE:WIFI_STRATEGY MOBILE_ENGINE:MOBILE_STRATEGY; do
+        ek="${pair%%:*}"; sk="${pair#*:}"
+        case "$(conf_get "$sk")" in
+            *.txt)
+                [ "$(conf_get "$ek")" = nfqws2 ] && conf_put "$ek" nfqws1
+                conf_put "$sk" "general (ALT).bat"
+                mlog ctl WARN "migrate: $sk was a removed zapret 2 preset; switched to general (ALT).bat"
+                changed=1 ;;
+        esac
+    done
+    if ! mconf_has YT_WS; then
+        conf_put YT_WS ws-disorder
+        changed=1
+    fi
+    old=$(conf_get DOH_PROVIDERS)
+    new=$(doh_normalize "$old")
+    if [ "$new" != "$(echo "$old" | tr ',' ' ')" ]; then
+        conf_put DOH_PROVIDERS "$(echo "$new" | tr ' ' ',')"
+        mlog ctl INFO "migrate: DNS providers set to $new"
+        changed=1
+    fi
+    [ "$changed" = 1 ] && mlog ctl INFO "migration applied: stale zapret 2 presets, old DNS and mirror settings cleaned"
+    return 0
+}
+
+cmd_strategy_argv() {
+    load_conf
+    [ "${1:-}" = nfqws2 ] || die "strategy-argv supports nfqws2 only"
+    name="${2:-}"
+    case "$name" in ""|.*|*/*|*..*) die "invalid strategy name" ;; esac
+    [ -f "$Z2_DIR/$name" ] || die "strategy not found: $name"
+    bat_args2 "$Z2_DIR/$name" "$Z2_LISTS" "$Z2_DIR/bin" "$Z2_LUA" "$GF_TCP" "$GF_UDP"
+}
+
 case "${1:-}" in
     status)        cmd_status ;;
+    migrate)       cmd_migrate ;;
+    strategy-argv) cmd_strategy_argv "${2:-}" "${3:-}" ;;
     start)         cmd_start ;;
     stop)          cmd_stop ;;
     restart)       halt_all; cmd_start ;;
@@ -2538,6 +2778,7 @@ case "${1:-}" in
     file)          cmd_file "${2:-}" "${3:-}" "${4:-}" "${5:-}" ;;
     update)        cmd_update "${2:-}" ;;
     update-cancel) cmd_update_cancel ;;
+    uninstall)     cmd_uninstall "${2:-}" ;;
     blockcheck)    cmd_blockcheck "${2:-}" "${3:-}" "${4:-}" "${5:-}" "${6:-}" ;;
     smart)         cmd_smart "${2:-}" ;;
     whitelist-check) cmd_whitelist_check ;;

@@ -37,7 +37,6 @@ import com.so.zapretksu.update.UpdatePhase
 import kotlinx.coroutines.launch
 
 private val GITHUB_MIRROR_RE = Regex("^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~-]+)*/$")
-private val ZAPRET_MIRROR_RE = Regex("^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~-]+)*$")
 
 private fun withScheme(raw: String): String {
     val t = raw.trim()
@@ -47,11 +46,6 @@ private fun withScheme(raw: String): String {
 private fun normalizeGithub(raw: String): String? {
     val t = withScheme(raw).let { if (it.endsWith("/")) it else "$it/" }
     return t.takeIf { GITHUB_MIRROR_RE.matches(it) }
-}
-
-private fun normalizeZapret(raw: String): String? {
-    val t = withScheme(raw).trimEnd('/')
-    return t.takeIf { ZAPRET_MIRROR_RE.matches(it) }
 }
 
 @Composable
@@ -78,7 +72,7 @@ fun DownloadScreen() {
             } else {
                 ToggleRow(
                     title = "Use mirrors",
-                    subtitle = "Try mirror servers when GitHub or zapret.moe is unreachable. Dead mirrors are skipped.",
+                    subtitle = "Try mirror servers when GitHub is unreachable. Dead mirrors are skipped.",
                     checked = current.enabled,
                     enabled = true,
                     onChange = { on -> commit { ZapretCtl.mirrorsEnabled(on) } }
@@ -91,17 +85,8 @@ fun DownloadScreen() {
                 title = "GitHub mirrors",
                 hint = "Prefix mirrors such as https://gh-proxy.com/ are placed before a GitHub URL.",
                 items = current.github,
-                defaults = MirrorConfig.DEFAULT_GITHUB,
-                github = true
+                defaults = MirrorConfig.DEFAULT_GITHUB
             ) { list -> commit { ZapretCtl.mirrorsSave("github", list) } }
-
-            MirrorCard(
-                title = "zapret.moe mirrors",
-                hint = "Hosts that replace git.zapret.moe, such as https://git2.zapret.moe.",
-                items = current.zapret,
-                defaults = MirrorConfig.DEFAULT_ZAPRET,
-                github = false
-            ) { list -> commit { ZapretCtl.mirrorsSave("zapret", list) } }
         }
 
         if (error.isNotBlank()) {
@@ -120,7 +105,6 @@ private fun MirrorCard(
     hint: String,
     items: List<String>,
     defaults: List<String>,
-    github: Boolean,
     onSave: (List<String>) -> Unit
 ) {
     var dialog by remember { mutableStateOf<MirrorDialog?>(null) }
@@ -149,7 +133,6 @@ private fun MirrorCard(
         MirrorEditDialog(
             title = (if (d.index == null) "Add " else "Edit ") + title.removeSuffix("s").lowercase(),
             initial = d.value,
-            github = github,
             canRemove = d.index != null,
             onDismiss = { dialog = null },
             onConfirm = { value ->
@@ -197,14 +180,13 @@ private fun MirrorRow(url: String, onClick: () -> Unit) {
 private fun MirrorEditDialog(
     title: String,
     initial: String,
-    github: Boolean,
     canRemove: Boolean,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
     onRemove: () -> Unit
 ) {
     var value by remember { mutableStateOf(initial) }
-    val normalized = if (github) normalizeGithub(value) else normalizeZapret(value)
+    val normalized = normalizeGithub(value)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -214,9 +196,9 @@ private fun MirrorEditDialog(
                 onValueChange = { value = it },
                 singleLine = true,
                 isError = value.isNotBlank() && normalized == null,
-                label = { Text(if (github) "GitHub mirror URL" else "zapret.moe mirror URL") },
+                label = { Text("GitHub mirror URL") },
                 supportingText = {
-                    Text(if (github) "Example: https://gh-proxy.com/" else "Example: https://git2.zapret.moe")
+                    Text("Example: https://gh-proxy.com/")
                 },
                 modifier = Modifier.fillMaxWidth()
             )

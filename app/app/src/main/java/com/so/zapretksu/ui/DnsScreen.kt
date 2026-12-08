@@ -123,7 +123,7 @@ fun DnsScreen() {
             KeyValue("Recent errors", status["doh_errors"] ?: "0")
             KeyValue("Binary", status["doh_binary"] ?: "-")
             KeyValue("Private DNS", status["private_dns_mode"] ?: "-")
-            KeyValue("Private DNS host", status["private_dns_host"]?.ifBlank { "-" } ?: "-")
+            KeyValue("Private DNS host", status["private_dns_host"]?.ifBlank { "-" } ?: "-", stacked = true)
         }
 
         SectionCard("Tests and actions") {

@@ -237,7 +237,7 @@ fun AccentCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
         GlassSurface(
             state = glassState,
             modifier = modifier.fillMaxWidth().glassRim(GlassTokens.HeroRadius),
-            style = GlassHeroStyle.tuned(LocalAppearance.current.tune),
+            style = GlassHeroStyle.tuned(LocalAppearance.current.tune, GlassTokens.OptimizedHero),
             contentAlignment = Alignment.TopStart
         ) {
             Column(

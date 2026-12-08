@@ -6,7 +6,7 @@ import kotlinx.coroutines.withContext
 
 enum class Gate { NoRoot, NoModule, Ready }
 
-data class MirrorConfig(val enabled: Boolean, val github: List<String>, val zapret: List<String>) {
+data class MirrorConfig(val enabled: Boolean, val github: List<String>) {
     companion object {
         val DEFAULT_GITHUB = listOf(
             "https://cdn.akaere.online/",
@@ -15,8 +15,7 @@ data class MirrorConfig(val enabled: Boolean, val github: List<String>, val zapr
             "https://ghm.078465.xyz/",
             "https://gh-proxy.com/"
         )
-        val DEFAULT_ZAPRET = listOf("https://git2.zapret.moe", "https://git3.zapret.moe", "https://git4.zapret.moe")
-        val DEFAULT = MirrorConfig(true, DEFAULT_GITHUB, DEFAULT_ZAPRET)
+        val DEFAULT = MirrorConfig(true, DEFAULT_GITHUB)
     }
 }
 
@@ -87,8 +86,7 @@ object ZapretCtl {
         if (m.isEmpty()) return MirrorConfig.DEFAULT
         return MirrorConfig(
             enabled = m["enabled"] != "0",
-            github = words(m["github"]),
-            zapret = words(m["zapret"])
+            github = words(m["github"])
         )
     }
 
@@ -156,6 +154,7 @@ object ZapretCtl {
     suspend fun installedVersions(): Map<String, String> = kv(run("installed-versions").lines)
     suspend fun update(target: String): Result = run("update", target)
     suspend fun updateCancel(): Result = run("update-cancel")
+    suspend fun uninstall(target: String): Result = run("uninstall", target)
 
     suspend fun fileList(root: String): List<String> = nonBlank(run("file", "list", root).lines)
 
@@ -189,8 +188,8 @@ object ZapretCtl {
     suspend fun fileImportArchive(root: String, src: String): Result = run("file", "import-archive", root, src)
     suspend fun fileExportArchive(root: String, dest: String): Result = run("file", "export-archive", root, dest)
 
-    suspend fun bcStart(spec: String, dns: String, engine: String, services: String = "", perList: Int = 5): Result =
-        run("blockcheck", "start", spec, dns, engine, services, perList.toString())
+    suspend fun bcStart(spec: String, engine: String, services: String = ""): Result =
+        run("blockcheck", "start", spec, engine, services)
 
     data class BcService(val key: String, val label: String, val domains: List<String>)
 
@@ -386,6 +385,7 @@ object ZapretCtl {
 
     suspend fun ipsetGet(): String = run("ipset", "get").lines.firstOrNull()?.trim().orEmpty()
     suspend fun ipsetSet(mode: String): Result = run("ipset", "set", mode)
+    suspend fun ipsetUpdate(): Result = run("ipset", "update")
     suspend fun fakesList(): List<String> = nonBlank(run("fakes", "list").lines)
     suspend fun fakesGet(): Map<String, String> = kv(run("fakes", "get").lines)
     suspend fun fakesSet(discord: String, game: String): Result {

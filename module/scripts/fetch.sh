@@ -3,12 +3,12 @@ MODDIR="${0%/*}/.."
 . "$MODDIR/scripts/common.sh"
 
 TMP="$RUN_DIR/fetch"
-STATE="$RUN_DIR/update.state"
+JOB="$RUN_DIR/update/job"
+ITEMS_DIR="$RUN_DIR/update"
 Z1_DIR="$MODDIR/zapret1"
 Z2_DIR="$MODDIR/zapret2"
 TARGET="${1:-}"
 STEP=""
-DONE=""
 STARTED="$(date +%s)"
 ERRORS=0
 
@@ -18,50 +18,57 @@ STRAT_REPO_URL="https://github.com/Flowseal/zapret-discord-youtube/archive"
 ZAPRET2_API="https://api.github.com/repos/bol-van/zapret2/releases/latest"
 DNSCRYPT_API="https://api.github.com/repos/DNSCRYPT/dnscrypt-proxy/releases/latest"
 TGWS_API="https://api.github.com/repos/valnesfjord/tg-ws-proxy-rs/releases/latest"
-ZAPRET2_STRAT_URL="https://git.zapret.moe/zapretdiscordyoutube/zapret2-youtube-discord/archive/main.tar.gz"
 
-write_state() {
-    mkrun
+job_write() {
+    mkdir -p "$ITEMS_DIR" || return 1
     {
         echo "state=$1"
         echo "target=$TARGET"
-        echo "step=$2"
-        echo "message=$3"
-        echo "file=$4"
-        echo "done=$DONE"
+        echo "current=$2"
         echo "started=$STARTED"
         echo "updated=$(date +%s)"
-    } > "$STATE.tmp" && mv -f "$STATE.tmp" "$STATE"
+    } > "$JOB.tmp" && mv -f "$JOB.tmp" "$JOB"
+}
+
+item_write() {
+    mkdir -p "$ITEMS_DIR" || return 1
+    {
+        echo "state=$2"
+        echo "msg=$3"
+        echo "updated=$(date +%s)"
+    } > "$ITEMS_DIR/$1.item.tmp" && mv -f "$ITEMS_DIR/$1.item.tmp" "$ITEMS_DIR/$1.item"
+}
+
+item_state() {
+    sed -n 's/^state=//p' "$ITEMS_DIR/$1.item" 2>/dev/null | head -n 1
+}
+
+progress() {
+    item_write "$STEP" running "$1"
+    job_write running "$STEP"
 }
 
 step() {
     STEP="$1"
-    write_state running "$1" "$2" ""
+    item_write "$1" running "$2"
+    job_write running "$1"
     mlog fetch INFO "$1: $2"
 }
 
 step_done() {
-    DONE="$DONE $1"
-    DONE="${DONE# }"
+    item_write "$1" ok ""
     mlog fetch INFO "$1: done"
 }
 
 fail() {
     ERRORS=$((ERRORS + 1))
-    write_state error "$1" "$2" ""
+    item_write "$1" failed "$2"
     mlog fetch ERROR "$1: $2"
     return 1
 }
 
 mirror_urls() {
     case "$1" in
-        https://git.zapret.moe/*)
-            rest="${1#https://git.zapret.moe/}"
-            echo "$1"
-            if [ "$MIRRORS_ENABLED" = 1 ]; then
-                for m in $ZAPRET_MIRRORS; do echo "$m/$rest"; done
-            fi
-            ;;
         https://github.com/*|https://api.github.com/*|https://raw.githubusercontent.com/*)
             echo "$1"
             if [ "$MIRRORS_ENABLED" = 1 ]; then
@@ -86,7 +93,7 @@ dl_one() {
 }
 
 dl() {
-    write_state running "$STEP" "downloading $(basename "$2")" "$2"
+    progress "downloading $(basename "$2")"
     if ! command -v curl >/dev/null 2>&1 && [ ! -x "$BB" ]; then
         fail "$STEP" "no downloader (curl or busybox wget needed)"
         return 1
@@ -237,40 +244,68 @@ fetch_nfqws2() {
     step_done nfqws2
 }
 
-fetch_presets() {
-    step presets "downloading zapret2 presets"
-    dl "$ZAPRET2_STRAT_URL" "$TMP/presets.tar.gz" || return 1
-    extract_tgz "$TMP/presets.tar.gz" "$TMP/p" || { fail presets "cannot extract archive"; return 1; }
-    presets_dir=$(bbx find "$TMP/p" -type d -name presets | head -n 1)
-    [ -n "$presets_dir" ] || { fail presets "no presets directory in archive"; return 1; }
-    root=$(dirname "$presets_dir")
-    mkdir -p "$Z2_DIR" || { fail presets "cannot create zapret2 directory"; return 1; }
-    rm -rf "$Z2_DIR/presets" && cp -r "$root/presets" "$Z2_DIR/" || { fail presets "cannot install presets"; return 1; }
-    mlog fetch INFO "presets: installed $(ls "$Z2_DIR/presets" | wc -l) files"
-    for d in lua lists bin; do
-        [ -d "$root/$d" ] || continue
-        mkdir -p "$Z2_DIR/$d" && cp -r "$root/$d/." "$Z2_DIR/$d/" || { fail presets "cannot install $d"; return 1; }
-        mlog fetch INFO "presets: installed $d/"
+strategy_root() {
+    mkdir -p "$2" && bbx unzip -q -o "$1" -d "$2" || return 1
+    bat=$(bbx find "$2" -maxdepth 3 -name 'general*.bat' | head -n 1)
+    [ -n "$bat" ] || bat=$(bbx find "$2" -maxdepth 3 -name '*.bat' | head -n 1)
+    [ -n "$bat" ] || return 1
+    dirname "$bat"
+}
+
+install_strategy_bats() {
+    count=0
+    for f in "$1"/general*.bat; do
+        [ -f "$f" ] || continue
+        if [ "$3" = 2 ]; then
+            grep -qiE 'winws2\.exe|--lua-init|%LUA%|%YoutubeWS' "$f" || continue
+        else
+            grep -qi 'winws\.exe' "$f" || continue
+        fi
+        cp -f "$f" "$2/${f##*/}" && count=$((count + 1))
     done
-    mkrun && date '+%Y-%m-%d' > "$RUN_DIR/presets.version"
-    step_done presets
+    echo "$count"
+}
+
+install_strategy_data() {
+    mkdir -p "$2/bin" "$2/lists" || return 1
+    for f in "$1/bin"/*.bin; do
+        [ -f "$f" ] || continue
+        case "${f##*/}" in ACTIVE_*) [ -e "$2/bin/${f##*/}" ] && continue ;; esac
+        cp -f "$f" "$2/bin/" || return 1
+    done
+    for f in "$1/lists"/*; do
+        [ -f "$f" ] || continue
+        [ -e "$2/lists/${f##*/}" ] || cp "$f" "$2/lists/" || return 1
+    done
+    return 0
 }
 
 fetch_strategies() {
-    step strategies "reading the latest strategy commit"
+    step strategies "downloading zapret 1 strategies ($STRAT1_TAG)"
+    dl "$STRAT_REPO_URL/refs/tags/$STRAT1_TAG.zip" "$TMP/strategies1.zip" || return 1
+    root1=$(strategy_root "$TMP/strategies1.zip" "$TMP/s1") || { fail strategies "no .bat strategies in the $STRAT1_TAG archive"; return 1; }
+    mkdir -p "$Z1_DIR" || { fail strategies "cannot create $Z1_DIR"; return 1; }
+    z1=$(install_strategy_bats "$root1" "$Z1_DIR" 1)
+    [ "$z1" -gt 0 ] || { fail strategies "the $STRAT1_TAG archive has no zapret 1 (winws.exe) strategies"; return 1; }
+    install_strategy_data "$root1" "$Z1_DIR" || { fail strategies "cannot install zapret 1 bin and lists"; return 1; }
+    mkrun && echo "$STRAT1_TAG" > "$RUN_DIR/strategies1.version"
+
+    step strategies "reading the latest zapret 2 strategy commit"
     dl "$STRAT_API" "$TMP/strat.json" || return 1
     sha=$(grep -o '"sha": *"[0-9a-f]\{40\}"' "$TMP/strat.json" | head -n 1 | grep -o '[0-9a-f]\{40\}')
     [ -n "$sha" ] || { fail strategies "no commit id in the repository metadata"; return 1; }
     short=$(echo "$sha" | cut -c1-7)
     mlog fetch INFO "strategies: latest commit on main is $short"
-    dl "$STRAT_REPO_URL/$sha.zip" "$TMP/strategies.zip" || return 1
-    mkdir -p "$TMP/s" && bbx unzip -q -o "$TMP/strategies.zip" -d "$TMP/s" || { fail strategies "cannot extract strategies"; return 1; }
-    bat=$(bbx find "$TMP/s" -maxdepth 3 -name '*.bat' | head -n 1)
-    [ -n "$bat" ] || { fail strategies "no .bat strategies in archive"; return 1; }
-    root=$(dirname "$bat")
-    mkdir -p "$Z1_DIR" && cp -r "$root/." "$Z1_DIR/" || { fail strategies "cannot install strategies"; return 1; }
+    dl "$STRAT_REPO_URL/$sha.zip" "$TMP/strategies2.zip" || return 1
+    root2=$(strategy_root "$TMP/strategies2.zip" "$TMP/s2") || { fail strategies "no .bat strategies in the main archive"; return 1; }
+    mkdir -p "$Z2_DIR" || { fail strategies "cannot create $Z2_DIR"; return 1; }
+    z2=$(install_strategy_bats "$root2" "$Z2_DIR" 2)
+    [ "$z2" -gt 0 ] || { fail strategies "the main archive has no zapret 2 (winws2.exe) strategies"; return 1; }
+    [ -d "$root2/lua" ] || { fail strategies "the main archive has no lua folder"; return 1; }
+    rm -rf "$Z2_DIR/lua" && cp -r "$root2/lua" "$Z2_DIR/lua" || { fail strategies "cannot install the zapret 2 lua scripts"; return 1; }
+    install_strategy_data "$root2" "$Z2_DIR" || { fail strategies "cannot install zapret 2 bin and lists"; return 1; }
     mkrun && echo "$short" > "$RUN_DIR/strategies.version"
-    mlog fetch INFO "strategies: installed $(ls "$Z1_DIR"/*.bat 2>/dev/null | wc -l) .bat files"
+    mlog fetch INFO "strategies: $z1 zapret 1 .bat files ($STRAT1_TAG), $z2 zapret 2 .bat files ($short)"
     step_done strategies
 }
 
@@ -278,7 +313,7 @@ persist_save() {
     P=/data/adb/zapret-ksu-data
     mkdir -p "$P/bin" "$P/run" 2>/dev/null || return 0
     for d in bin zapret1 zapret2; do
-        [ -d "$MODDIR/$d" ] && cp -rf "$MODDIR/$d/." "$P/$d/" 2>/dev/null
+        [ -d "$MODDIR/$d" ] && mkdir -p "$P/$d" && cp -rf "$MODDIR/$d/." "$P/$d/" 2>/dev/null
     done
     for f in "$RUN_DIR"/*.version; do
         [ -f "$f" ] && cp -f "$f" "$P/run/" 2>/dev/null
@@ -332,33 +367,49 @@ run() {
 }
 
 case "$TARGET" in
-    nfqws1)     run fetch_nfqws1 ;;
-    nfqws2)     run fetch_nfqws2 ;;
-    presets)    run fetch_presets ;;
-    strategies) run fetch_strategies ;;
-    dnscrypt)   run fetch_dnscrypt ;;
-    tgws)       run fetch_tgws ;;
-    all)
-        run fetch_nfqws1
-        run fetch_nfqws2
-        run fetch_presets
-        run fetch_strategies
-        run fetch_dnscrypt
-        run fetch_tgws
-        ;;
+    nfqws1|nfqws2|strategies|dnscrypt|tgws|all) ;;
     *)
-        echo "usage: $0 {nfqws1|nfqws2|presets|strategies|dnscrypt|tgws|all}" >&2
+        echo "usage: $0 {nfqws1|nfqws2|strategies|dnscrypt|tgws|all}" >&2
         exit 2
         ;;
 esac
 
-rm -rf "$TMP"
-if [ "$ERRORS" -eq 0 ]; then
-    persist_save
-    write_state ok "$TARGET" "update complete" ""
-    mlog fetch INFO "update $TARGET complete in $(( $(date +%s) - STARTED )) s"
-    exit 0
+if [ "$TARGET" = all ]; then
+    ITEMS="strategies nfqws1 nfqws2 dnscrypt tgws"
+else
+    ITEMS="$TARGET"
 fi
-write_state error "$TARGET" "$ERRORS step(s) failed; see zapret.log" ""
-mlog fetch ERROR "update $TARGET finished with $ERRORS error(s)"
-exit 1
+for it in $ITEMS; do item_write "$it" queued ""; done
+job_write running ""
+
+for it in $ITEMS; do
+    case "$it" in
+        nfqws1)     run fetch_nfqws1 ;;
+        nfqws2)     run fetch_nfqws2 ;;
+        strategies) run fetch_strategies ;;
+        dnscrypt)   run fetch_dnscrypt ;;
+        tgws)       run fetch_tgws ;;
+    esac
+done
+
+OK=0
+for it in $ITEMS; do
+    st=$(item_state "$it")
+    case "$st" in
+        ok) OK=$((OK + 1)) ;;
+        queued) item_write "$it" skipped "not reached" ;;
+        running) item_write "$it" failed "stopped unexpectedly"; ERRORS=$((ERRORS + 1)) ;;
+    esac
+done
+
+rm -rf "$TMP"
+persist_save
+if [ "$ERRORS" -eq 0 ]; then
+    job_write ok ""
+elif [ "$OK" -gt 0 ]; then
+    job_write partial ""
+else
+    job_write failed ""
+fi
+mlog fetch INFO "update $TARGET finished: $OK ok, $ERRORS error(s), in $(( $(date +%s) - STARTED )) s"
+[ "$ERRORS" -eq 0 ]

@@ -43,6 +43,8 @@ object GlassTokens {
     val Well = Color(0x66000918)
     val Panel = Color(0xCC0C1830)
     val PanelTint = Color(0xB30C1830)
+    val OptimizedPanel = Color(0xC70C1830)
+    val OptimizedHero = Color(0xD0163A60)
     val Backdrop = listOf(Color(0xFF07101F), Color(0xFF140C2E), Color(0xFF05171F))
     val CardRadius: Dp = 24.dp
     val HeroRadius: Dp = 28.dp
