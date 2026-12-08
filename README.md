@@ -2,7 +2,7 @@
 
 A KernelSU module and companion Android app that bypass DPI blocking with zapret. It runs nfqws (zapret 1) and nfqws2 (zapret 2), adds an encrypted DNS proxy, and gives you one screen to control all of it.
 
-**Version 1.4.0** · KernelSU and KernelSU-Next · arm64 · Magisk and APatch untested
+**Version 1.4.0** · KernelSU · arm64 · Magisk and APatch untested
 
 ## Screenshots
 
@@ -21,7 +21,7 @@ A KernelSU module and companion Android app that bypass DPI blocking with zapret
 - **Whitelist check.** Shows whether you are on a whitelist network and whether zapret is helping.
 - **Per-app routing.** Include or exclude individual apps from the bypass.
 - **Host lists.** Toggle services (YouTube, Discord, Instagram, X and more), add custom domains, and edit, import or export any list.
-- **VPN Tethering.** Wi-Fi hotspot and USB clients leave directly or through the VPN tunnel. The VPN kill-switch fails closed: when the tunnel or its rules are gone, client traffic is dropped, never sent with the real IP. Optional hiding (carrier provisioning skipped, client TTL) and QUIC blocking for Google and selected apps.
+- ~~**VPN Tethering.**~~ Wi-Fi hotspot and USB clients leave directly or through the VPN tunnel. The VPN kill-switch fails closed: when the tunnel or its rules are gone, client traffic is dropped, never sent with the real IP. Optional hiding (carrier provisioning skipped, client TTL) and QUIC blocking for Google and selected apps.
 - **Encrypted DNS.** A local DoH proxy (dnscrypt-proxy) with redirects for system DNS.
 - **TG WS Proxy.** A local Telegram MTProto proxy, optionally shared on your Wi-Fi.
 - **Auto network profile.** Separate engine, strategy and interface for Wi-Fi and mobile data.
@@ -41,7 +41,7 @@ A KernelSU module and companion Android app that bypass DPI blocking with zapret
 
 ## Requirements
 
-- KernelSU or KernelSU-Next with root granted to the app.
+- KernelSU with root granted to the app.
 - Internet access for the first download.
 - `curl` on the device (recommended). Without it, HTTPS certificates are not checked.
 
@@ -71,21 +71,21 @@ Needs JDK 17, 21 or 23, the Android SDK, and build-tools for `apksigner`.
 
 ## Credits
 
-This project stands on the work of others. Thank you to:
+zapret KSU stands on the work of these open-source projects. Many thanks to their authors and maintainers.
 
-| Project | Provides |
-| --- | --- |
-| [bol-van/zapret](https://github.com/bol-van/zapret) | nfqws, the zapret 1 engine |
-| [bol-van/zapret2](https://github.com/bol-van/zapret2) | nfqws2, the zapret 2 engine |
-| [Flowseal/zapret-discord-youtube](https://github.com/Flowseal/zapret-discord-youtube) | zapret 1/2 strategies |
-| [magisk-zapret2](https://cwdnvtsqdc.zapret.moe/zapretdiscordyoutube/magisk-zapret2) | inspiration for this module, not based on it |
-| [dnscrypt-proxy](https://github.com/DNSCrypt/dnscrypt-proxy) | encrypted DNS proxy |
-| [libsu](https://github.com/topjohnwu/libsu) | root shell access in the app |
-| [Flowseal/tg-ws-proxy](https://github.com/Flowseal/tg-ws-proxy) | the original tg-ws-proxy project |
-| [tg-ws-proxy-rs](https://github.com/valnesfjord/tg-ws-proxy-rs) | TG WS Proxy Rust |
-| [vpn-tethering-ultra](https://github.com/JagKubarev/vpn-tethering-ultra) | VPN tethering routing and BPF offload handling |
-| [LiquidGlass](https://github.com/Abdullajon1881/LiquidGlass) | Liquid Glass rendering |
-| [gh-proxy.com](https://gh-proxy.com/) | GitHub proxy used when GitHub is unreachable |
+| Category | Project | Contribution |
+| --- | --- | --- |
+| Engines | [bol-van/zapret](https://github.com/bol-van/zapret) | nfqws, the zapret 1 engine |
+| Engines | [bol-van/zapret2](https://github.com/bol-van/zapret2) | nfqws2, the zapret 2 engine |
+| Strategies | [Flowseal/zapret-discord-youtube](https://github.com/Flowseal/zapret-discord-youtube) | zapret 1 and 2 strategies |
+| DNS | [dnscrypt-proxy](https://github.com/DNSCrypt/dnscrypt-proxy) | encrypted DNS proxy |
+| Networking | [vpn-tethering-ultra](https://github.com/JagKubarev/vpn-tethering-ultra) | VPN tethering routing and BPF offload handling |
+| Telegram | [Flowseal/tg-ws-proxy](https://github.com/Flowseal/tg-ws-proxy) | the original TG WS Proxy project |
+| Telegram | [tg-ws-proxy-rs](https://github.com/valnesfjord/tg-ws-proxy-rs) | TG WS Proxy in Rust |
+| App | [libsu](https://github.com/topjohnwu/libsu) | root shell access in the app |
+| Design | [LiquidGlass](https://github.com/Abdullajon1881/LiquidGlass) | Liquid Glass rendering |
+| Infrastructure | [gh-proxy.com](https://gh-proxy.com/) | proxy used when GitHub is unreachable |
+| Inspiration | [magisk-zapret2](https://git.zapret.moe/zapretdiscordyoutube/magisk-zapret2) | inspiration for this module |
 
 ## License
 
