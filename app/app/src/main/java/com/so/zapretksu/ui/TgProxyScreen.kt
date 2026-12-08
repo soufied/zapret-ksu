@@ -95,7 +95,18 @@ fun TgProxyScreen() {
     val fallback = status["tg_default"] == "1"
     val host = status["tg_host"].orEmpty().ifBlank { "127.0.0.1" }
     val version = status["tg_version"].orEmpty()
-    val link = if (secret.isNotBlank()) "tg://proxy?server=$host&port=$port&secret=dd$secret" else ""
+    val link = status["tg_link"].orEmpty().ifBlank {
+        if (secret.isNotBlank()) "tg://proxy?server=$host&port=$port&secret=dd$secret" else ""
+    }
+    val transparent = status["tg_transparent"] == "1"
+    val transparentIface = status["tg_transparent_iface"].orEmpty()
+    val transparentPort = status["tg_transparent_port"].orEmpty()
+    val socks = status["tg_socks"] == "1"
+    val socksPort = status["tg_socks_port"].orEmpty().ifBlank { "1080" }
+    val cfDomain = status["tg_cf_domain"].orEmpty()
+    val cfWorker = status["tg_cf_worker_domain"].orEmpty()
+    val cfBalance = status["tg_cf_balance"] == "1"
+    val cfNoTls = status["tg_cf_disable_tls"] == "1"
 
     fun applySetting(label: String, key: String, value: String) {
         act(label) {
@@ -196,6 +207,57 @@ fun TgProxyScreen() {
                 enabled = !busy,
                 onClick = { applySetting("New secret", "TG_SECRET", randomSecret()) }
             ) { Text("New secret") }
+        }
+
+        AppCard(Modifier.fillMaxWidth()) {
+            Text("Router and LAN", style = MaterialTheme.typography.titleMedium)
+            ToggleRow(
+                title = "Transparent mode",
+                subtitle = "Intercept Telegram TCP from the interfaces below. Turn the proxy off in Telegram on those devices.",
+                checked = transparent,
+                enabled = !busy
+            ) { on -> applySetting("Transparent mode", "TG_TRANSPARENT", if (on) "1" else "0") }
+            TgTextSetting("Interfaces", transparentIface, !busy, "br-lan") { v ->
+                applySetting("Interfaces", "TG_TRANSPARENT_IFACE", v)
+            }
+            TgTextSetting("Interception port (empty = same as port)", transparentPort, !busy, "") { v ->
+                applySetting("Interception port", "TG_TRANSPARENT_PORT", v)
+            }
+        }
+
+        AppCard(Modifier.fillMaxWidth()) {
+            Text("SOCKS5 input", style = MaterialTheme.typography.titleMedium)
+            ToggleRow(
+                title = "Enable SOCKS5",
+                subtitle = "A Telegram-only SOCKS5 listener on 127.0.0.1 for routing apps. No authentication.",
+                checked = socks,
+                enabled = !busy
+            ) { on -> applySetting("SOCKS5", "TG_SOCKS", if (on) "1" else "0") }
+            TgTextSetting("SOCKS5 port", socksPort, !busy, "1080") { v ->
+                applySetting("SOCKS5 port", "TG_SOCKS_PORT", v)
+            }
+        }
+
+        AppCard(Modifier.fillMaxWidth()) {
+            Text("Cloudflare", style = MaterialTheme.typography.titleMedium)
+            TgTextSetting("Proxy domain", cfDomain, !busy, "yourdomain.com") { v ->
+                applySetting("Cloudflare domain", "TG_CF_DOMAIN", v)
+            }
+            TgTextSetting("Worker domain", cfWorker, !busy, "name.workers.dev") { v ->
+                applySetting("Worker domain", "TG_CF_WORKER_DOMAIN", v)
+            }
+            ToggleRow(
+                title = "Balance Cloudflare domains",
+                subtitle = "Round-robin across the domains above.",
+                checked = cfBalance,
+                enabled = !busy
+            ) { on -> applySetting("Balance", "TG_CF_BALANCE", if (on) "1" else "0") }
+            ToggleRow(
+                title = "Plain WebSocket to Cloudflare",
+                subtitle = "Use ws:// on port 80 when TLS interception breaks WSS.",
+                checked = cfNoTls,
+                enabled = !busy
+            ) { on -> applySetting("Plain WebSocket", "TG_CF_DISABLE_TLS", if (on) "1" else "0") }
         }
 
         AppCard(Modifier.fillMaxWidth()) {
@@ -301,3 +363,26 @@ private fun PulseDot(active: Boolean) {
 }
 
 private fun randomSecret(): String = buildString { repeat(32) { append(HEX.random()) } }
+
+@Composable
+private fun TgTextSetting(
+    label: String,
+    value: String,
+    enabled: Boolean,
+    placeholder: String,
+    onApply: (String) -> Unit
+) {
+    var text by remember(value) { mutableStateOf(value) }
+    OutlinedTextField(
+        value = text,
+        onValueChange = { text = it },
+        label = { Text(label) },
+        placeholder = { Text(placeholder) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth()
+    )
+    FilledTonalButton(
+        enabled = enabled && text.trim() != value,
+        onClick = { onApply(text.trim()) }
+    ) { Text("Apply") }
+}

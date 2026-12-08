@@ -60,33 +60,17 @@ private val MAIN_REPO = Credit(
 )
 
 private val CREDITS: List<Credit> = listOf(
-    Credit(
-        "valnesfjord/tg-ws-proxy-rs",
-        "https://github.com/valnesfjord/tg-ws-proxy-rs",
-        "tg-ws-proxy: the engine behind the TG WS Proxy tool"
-    ),
     Credit("bol-van/zapret", "https://github.com/bol-van/zapret", "nfqws, the zapret 1 engine"),
     Credit("bol-van/zapret2", "https://github.com/bol-van/zapret2", "nfqws2, the zapret 2 engine"),
-    Credit("Flowseal/zapret-discord-youtube", "https://github.com/Flowseal/zapret-discord-youtube", "Zapret 1 strategies"),
-    Credit(
-        "zapretdiscordyoutube/zapret2-youtube-discord",
-        "https://git.zapret.moe/zapretdiscordyoutube/zapret2-youtube-discord",
-        "Zapret 2 presets, Lua scripts and lists"
-    ),
-    Credit(
-        "zapretdiscordyoutube/magisk-zapret2",
-        "https://git.zapret.moe/zapretdiscordyoutube/magisk-zapret2",
-        "The reference this module is based on"
-    ),
-    Credit(
-        "JagKubarev/vpn-tethering-ultra",
-        "https://github.com/JagKubarev/vpn-tethering-ultra",
-        "VPN tethering routing and BPF offload handling"
-    ),
-    Credit("DNSCrypt/dnscrypt-proxy", "https://github.com/DNSCrypt/dnscrypt-proxy", "DNS proxy"),
-    Credit("topjohnwu/libsu", "https://github.com/topjohnwu/libsu", "Root shell access in the app"),
-    Credit("Abdullajon1881/LiquidGlass", "https://github.com/Abdullajon1881/LiquidGlass", "Liquid Glass rendering"),
-    Credit("github.akams.cn", "https://github.akams.cn/", "GitHub proxy used when GitHub is unreachable")
+    Credit("Flowseal/zapret-discord-youtube", "https://github.com/Flowseal/zapret-discord-youtube", "zapret 1/2 strategies"),
+    Credit("magisk-zapret2", "https://cwdnvtsqdc.zapret.moe/zapretdiscordyoutube/magisk-zapret2", "inspiration for this module, not based on it"),
+    Credit("dnscrypt-proxy", "https://github.com/DNSCrypt/dnscrypt-proxy", "encrypted DNS proxy"),
+    Credit("libsu", "https://github.com/topjohnwu/libsu", "root shell access in the app"),
+    Credit("Flowseal/tg-ws-proxy", "https://github.com/Flowseal/tg-ws-proxy", "the original tg-ws-proxy project"),
+    Credit("tg-ws-proxy-rs", "https://github.com/valnesfjord/tg-ws-proxy-rs", "TG WS Proxy Rust"),
+    Credit("vpn-tethering-ultra", "https://github.com/JagKubarev/vpn-tethering-ultra", "VPN tethering routing and BPF offload handling"),
+    Credit("LiquidGlass", "https://github.com/Abdullajon1881/LiquidGlass", "Liquid Glass rendering"),
+    Credit("gh-proxy.com", "https://gh-proxy.com/", "GitHub proxy used when GitHub is unreachable")
 )
 
 private fun brandIcon(name: String, pathData: String): ImageVector =
@@ -116,7 +100,7 @@ private fun Host.icon(): ImageVector = when (this) {
 
 private fun hostOf(url: String): Host = when (java.net.URI(url).host) {
     "github.com" -> Host.GitHub
-    "git.zapret.moe" -> Host.Forgejo
+    "cwdnvtsqdc.zapret.moe" -> Host.Forgejo
     else -> Host.Web
 }
 

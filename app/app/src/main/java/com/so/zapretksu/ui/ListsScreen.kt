@@ -46,8 +46,8 @@ private data class EditorRoot(val key: String, val label: String, val ext: Strin
 private val EDITOR_ROOTS = listOf(
     EditorRoot("lists1", "Zapret 1", "txt", "Hosts for the zapret 1 engine"),
     EditorRoot("lists2", "Zapret 2", "txt", "Hosts for the zapret 2 engine"),
-    EditorRoot("strat2", "Presets", "txt", "Zapret 2 preset files"),
-    EditorRoot("strat1", "Strategies", "bat", "Zapret 1 strategy files")
+    EditorRoot("strat1", "Zapret 1 strategies", "bat", "Flowseal 1.10.4 strategy files for zapret 1"),
+    EditorRoot("strat2", "Zapret 2 strategies", "bat", "Flowseal main strategy files for zapret 2")
 )
 
 private const val ARCHIVE_SUFFIX = ".tar.gz"
@@ -499,30 +499,33 @@ private fun ServiceTile(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val fg = if (service.on) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+    val sub = if (service.on) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
     SelectTile(selected = service.on, onClick = onClick, modifier = modifier, enabled = enabled) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 service.label,
                 style = MaterialTheme.typography.titleSmall,
+                color = fg,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
             if (service.on) {
-                Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Icon(Icons.Filled.Check, contentDescription = null, tint = fg)
             }
         }
         Text(
             "${service.domains.size} domains",
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = sub,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
         Text(
             if (service.on) "On" else "Off",
             style = MaterialTheme.typography.labelLarge,
-            color = if (service.on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+            color = sub
         )
     }
 }

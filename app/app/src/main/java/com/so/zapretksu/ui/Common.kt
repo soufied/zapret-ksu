@@ -135,14 +135,15 @@ fun Modifier.glassPanel(radius: Dp, strength: Float = 1f): Modifier = this.backg
 fun listRowColor(selected: Boolean = false): Color =
     if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow
 
-fun GlassStyle.tuned(t: GlassTune): GlassStyle = copy(
+fun GlassStyle.tuned(t: GlassTune, optimizedScrim: Color = GlassTokens.OptimizedPanel): GlassStyle = copy(
     blurRadius = blurRadius * t.blur,
     tint = if (tint != Color.Unspecified) tint.copy(alpha = (tint.alpha * t.tint).coerceIn(0f, 1f)) else tint,
     highlight = GlassHighlight(
         width = highlight.width,
         alpha = (highlight.alpha * t.rim).coerceIn(0f, 1f),
         lightAngleDegrees = highlight.lightAngleDegrees
-    )
+    ),
+    fallbackScrim = if (MotionPrefs.optimized) optimizedScrim else fallbackScrim
 )
 
 @Composable
@@ -237,7 +238,14 @@ fun SectionCard(title: String? = null, content: @Composable ColumnScope.() -> Un
 }
 
 @Composable
-fun KeyValue(label: String, value: String) {
+fun KeyValue(label: String, value: String, stacked: Boolean = false) {
+    if (stacked) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.bodyMedium)
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.bodyMedium)

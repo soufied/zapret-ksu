@@ -42,14 +42,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.so.zapretksu.ZapretCtl
-import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 private val ENGINE_KEYS = listOf("config", "nfqws2", "nfqws1")
 private val ENGINE_LABELS = listOf("Config", "nfqws2", "nfqws1")
-private val DNS_KEYS = listOf("auto", "doh", "dot")
-private val DNS_LABELS = listOf("Auto", "DoH", "DoT")
-private val PER_LIST_VALUES = listOf(1, 3, 5, 10)
+private val DEFAULT_SERVICES = setOf("youtube", "discord", "google", "cloudflare", "publicdns")
 
 private data class BcRow(
     val name: String,
@@ -61,21 +58,13 @@ private data class BcRow(
     val quic: String,
     val avgMs: Int,
     val note: String,
-    val domOk: Int,
-    val domTotal: Int,
-    val dns: String,
-    val domains: List<String>,
-    val rating: Int
+    val pingOk: Int,
+    val pingTotal: Int,
+    val domains: List<String>
 ) {
-    val isBaseline: Boolean get() = name.startsWith("__baseline")
-    val usable: Boolean get() = !isBaseline && note.isBlank() && score > 0
-    val fraction: Float get() = rating / 1000f
-    val title: String
-        get() = when (name) {
-            "__baseline__" -> "No bypass · plain DNS"
-            "__baseline_enc__" -> "No bypass · ${dnsName(dns)}"
-            else -> name.substringBeforeLast('.')
-        }
+    val usable: Boolean get() = note.isBlank() && score > 0
+    val fraction: Float get() = if (max > 0) score.toFloat() / max else 0f
+    val title: String get() = name.substringBeforeLast('.')
 }
 
 private fun parseBcRow(line: String): BcRow? {
@@ -91,25 +80,16 @@ private fun parseBcRow(line: String): BcRow? {
         quic = p[6],
         avgMs = p[7].toIntOrNull() ?: 0,
         note = p[8],
-        domOk = p[9].toIntOrNull() ?: 0,
-        domTotal = p[10].toIntOrNull() ?: 0,
-        dns = p[11],
-        domains = p.getOrNull(12).orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() },
-        rating = p.getOrNull(13)?.toIntOrNull() ?: 0
+        pingOk = p[9].toIntOrNull() ?: 0,
+        pingTotal = p[10].toIntOrNull() ?: 0,
+        domains = p.getOrNull(11).orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() }
     )
-}
-
-private fun dnsName(mode: String): String = when (mode) {
-    "doh" -> "DoH"
-    "dot" -> "DoT"
-    else -> "plain"
 }
 
 private fun clock(sec: Int): String = "%d:%02d".format(sec / 60, sec % 60)
 
 private fun resultMeta(row: BcRow): String =
-    "${row.score}/${row.max} checks · Domains ${row.domOk}/${row.domTotal} · DNS ${dnsName(row.dns)}" +
-        if (row.avgMs > 0) " · ${row.avgMs} ms" else ""
+    "Ping ${row.pingOk}/${row.pingTotal}" + if (row.avgMs > 0) " · ${row.avgMs} ms" else ""
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -125,8 +105,6 @@ fun BlockcheckScreen() {
     var presetNames by remember { mutableStateOf<List<String>>(emptyList()) }
     var engine by remember { mutableStateOf("config") }
     var resolvedEngine by remember { mutableStateOf("nfqws2") }
-    var dns by remember { mutableStateOf("auto") }
-    var perList by remember { mutableStateOf(5) }
     var report by remember { mutableStateOf<List<String>>(emptyList()) }
     var showReport by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf("") }
@@ -137,6 +115,7 @@ fun BlockcheckScreen() {
         presetNames = ZapretCtl.strategies(e)
         picked = emptySet()
         serviceList = ZapretCtl.bcServices()
+        if (services.isEmpty()) services = DEFAULT_SERVICES
     }
 
     val bc = snap?.blockcheck.orEmpty()
@@ -211,8 +190,8 @@ fun BlockcheckScreen() {
                     onClick = {
                         scope.launch {
                             val spec = if (presetAll) "all" else picked.joinToString(",")
-                            val svc = if (resolvedEngine == "nfqws1") services.sorted().joinToString(",") else ""
-                            val r = ZapretCtl.bcStart(spec, dns, if (engine == "config") "" else engine, svc, perList)
+                            val svc = services.sorted().joinToString(",")
+                            val r = ZapretCtl.bcStart(spec, if (engine == "config") "" else engine, svc)
                             msg = if (r.ok) "Blockcheck started" else r.text.ifBlank { "Blockcheck could not start" }
                         }
                     }
@@ -251,40 +230,18 @@ fun BlockcheckScreen() {
                 enabled = !running
             ) { engine = ENGINE_KEYS[it] }
 
-            FieldLabel("DNS during the run")
-            Segmented(
-                options = DNS_LABELS,
-                selected = DNS_KEYS.indexOf(dns),
-                enabled = !running
-            ) { dns = DNS_KEYS[it] }
-
-            if (resolvedEngine == "nfqws2") {
-                FieldLabel("Domains per hostlist (zapret 2)")
-                Segmented(
-                    options = PER_LIST_VALUES.map { it.toString() },
-                    selected = PER_LIST_VALUES.indexOf(perList),
-                    enabled = !running
-                ) { perList = PER_LIST_VALUES[it] }
-            }
-
-            if (resolvedEngine == "nfqws1" && serviceList.isNotEmpty()) {
-                FieldLabel("Services to test (zapret 1)")
+            if (serviceList.isNotEmpty()) {
+                FieldLabel("Services to test")
                 ServicePicker(serviceList, services, enabled = !running) { services = it }
             }
 
+            val serviceCount = services.size
             val summary = when {
-                presetNames.isEmpty() -> "No presets are installed. Update components first."
+                presetNames.isEmpty() -> "Nothing to test: no presets or strategies are installed."
                 !presetAll && picked.isEmpty() -> "Pick at least one preset to start."
-                resolvedEngine == "nfqws1" && services.isNotEmpty() ->
-                    "Tests ${services.size} selected " + (if (services.size == 1) "service" else "services") +
-                        " against $chosenCount " + (if (chosenCount == 1) "strategy" else "strategies") +
-                        " and adds their domains to the zapret 1 user list."
-                resolvedEngine == "nfqws1" ->
-                    "Tests the default domains against $chosenCount " +
-                        (if (chosenCount == 1) "strategy" else "strategies") + " on zapret 1. Select services to test them instead."
-                else -> "Tests each preset with $perList random " + (if (perList == 1) "domain" else "domains") +
-                    " from each of its hostlists, $chosenCount " + (if (chosenCount == 1) "preset" else "presets") +
-                    " on zapret 2. Presets that name none use the default domains."
+                services.isEmpty() -> "Select at least one service to test."
+                else -> "Tests $serviceCount " + (if (serviceCount == 1) "service" else "services") +
+                    " against $chosenCount " + (if (chosenCount == 1) "strategy" else "strategies") + "."
             }
             Text(
                 summary,
@@ -298,7 +255,6 @@ fun BlockcheckScreen() {
             rows = rows,
             best = best,
             running = running,
-            zapret2 = runEngine != "nfqws1",
             onUse = { row ->
                 scope.launch {
                     val eng = runEngine.ifBlank { "nfqws2" }
@@ -368,15 +324,12 @@ private fun ResultsSection(
     rows: List<BcRow>,
     best: BcRow?,
     running: Boolean,
-    zapret2: Boolean,
     onUse: (BcRow) -> Unit,
     onCopy: () -> Unit,
     showReport: Boolean,
     onToggleReport: () -> Unit
 ) {
-    val presets = rows.filter { !it.isBaseline }
-    val baselines = rows.filter { it.isBaseline }
-    val usableCount = presets.count { it.usable }
+    val usableCount = rows.count { it.usable }
 
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Text(
@@ -384,25 +337,24 @@ private fun ResultsSection(
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.weight(1f)
         )
-        if (presets.isNotEmpty()) {
+        if (rows.isNotEmpty()) {
             Text(
-                "${presets.size} tested · $usableCount usable",
+                "${rows.size} tested · $usableCount usable",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
 
-    if (presets.isNotEmpty() && zapret2) {
+    if (rows.isNotEmpty()) {
         Text(
-            "Rating: share of tested domains that got through, adjusted for how many were tested. " +
-                "More domains tested ranks higher at the same share.",
+            "Ranked by passed checks, then by ping. A check is one HTTP, TLS 1.2, TLS 1.3 or QUIC request to a target.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 
-    if (presets.isEmpty()) {
+    if (rows.isEmpty()) {
         AppCard(Modifier.fillMaxWidth()) {
             Text(
                 if (running) "Waiting for the first result."
@@ -433,7 +385,7 @@ private fun ResultsSection(
                         )
                     }
                     Text(
-                        "${(row.fraction * 100).roundToInt()}%",
+                        "${row.score}/${row.max}",
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -461,34 +413,10 @@ private fun ResultsSection(
             }
         }
 
-        presets.forEachIndexed { index, row ->
+        rows.forEachIndexed { index, row ->
             if (row !== best) {
                 key(row.name) {
                     ResultCard(row, rank = index + 1, running = running, onUse = { onUse(row) })
-                }
-            }
-        }
-    }
-
-    if (baselines.isNotEmpty()) {
-        Text(
-            "Without bypass",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        baselines.forEach { row ->
-            key(row.name) {
-                var open by remember { mutableStateOf(false) }
-                AppCard(Modifier.fillMaxWidth()) {
-                    Text(row.title, style = MaterialTheme.typography.titleSmall)
-                    ProbeRow(row)
-                    TestedDomains(row, open) { open = !open }
-                    Text(
-                        "Domains ${row.domOk}/${row.domTotal}" +
-                            if (row.avgMs > 0) " · ${row.avgMs} ms" else "",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
             }
         }
@@ -527,7 +455,7 @@ private fun ResultCard(row: BcRow, rank: Int, running: Boolean, onUse: () -> Uni
                 modifier = Modifier.weight(1f)
             )
             Text(
-                "${(row.fraction * 100).roundToInt()}%",
+                "${row.score}/${row.max}",
                 style = MaterialTheme.typography.titleSmall,
                 color = accent
             )
@@ -585,7 +513,7 @@ private fun TestedDomains(row: BcRow, open: Boolean, onToggle: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "Tested on $count " + (if (count == 1) "domain" else "domains"),
+                "Tested on $count " + (if (count == 1) "target" else "targets"),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f)

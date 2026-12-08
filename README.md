@@ -2,7 +2,7 @@
 
 A KernelSU module and companion Android app that bypass DPI blocking with zapret. It runs nfqws (zapret 1) and nfqws2 (zapret 2), adds an encrypted DNS proxy, and gives you one screen to control all of it.
 
-**Version 1.3.2** · KernelSU and KernelSU-Next · arm64 · Magisk and APatch untested
+**Version 1.4.0** · KernelSU and KernelSU-Next · arm64 · Magisk and APatch untested
 
 ## Screenshots
 
@@ -15,18 +15,18 @@ A KernelSU module and companion Android app that bypass DPI blocking with zapret
 
 ## Features
 
-- **Two engines.** nfqws2 (zapret 2, presets, recommended) and nfqws1 (zapret 1, strategies with game filter and ipset).
+- **Two engines.** nfqws1 (zapret 1, Flowseal 1.10.4 strategies with game filter and ipset) and nfqws2 (zapret 2 engine, Flowseal main strategies and Lua scripts with YouTube WS modes).
 - **Smart Mode.** Spots sites that reset or stall and adds them to the host list on its own.
-- **Blockcheck.** Tests every preset against your blocked hosts and ranks the results.
+- **Blockcheck.** Tests every strategy against your blocked hosts and ranks the results.
 - **Whitelist check.** Shows whether you are on a whitelist network and whether zapret is helping.
 - **Per-app routing.** Include or exclude individual apps from the bypass.
 - **Host lists.** Toggle services (YouTube, Discord, Instagram, X and more), add custom domains, and edit, import or export any list.
 - **VPN Tethering.** Wi-Fi hotspot and USB clients leave directly or through the VPN tunnel. The VPN kill-switch fails closed: when the tunnel or its rules are gone, client traffic is dropped, never sent with the real IP. Optional hiding (carrier provisioning skipped, client TTL) and QUIC blocking for Google and selected apps.
 - **Encrypted DNS.** A local DoH proxy (dnscrypt-proxy) with redirects for system DNS.
 - **TG WS Proxy.** A local Telegram MTProto proxy, optionally shared on your Wi-Fi.
-- **Auto network profile.** Separate engine, preset and interface for Wi-Fi and mobile data.
+- **Auto network profile.** Separate engine, strategy and interface for Wi-Fi and mobile data.
 - **Quick Settings tiles** for zapret, DNS and TG proxy.
-- **Backup and restore** of settings, lists and presets.
+- **Backup and restore** of settings, lists and strategies.
 - **Logs** with level and text filters.
 - **App autoupdate.** On launch, checks GitHub for new releases and pre-releases, downloads the new APK through the module and opens the Android installer. Turn it off or check manually in Settings → Download.
 - **Two looks.** Material 3 with wallpaper colors, or Liquid Glass.
@@ -36,7 +36,7 @@ A KernelSU module and companion Android app that bypass DPI blocking with zapret
 1. Flash `zapret-ksu-module.zip` in the KernelSU manager and reboot.
 2. Install the app and grant it root.
 3. Open **Tools → Updates** and tap **Update everything**.
-4. In **Settings → Engine**, pick an engine and a preset or strategy.
+4. In **Settings → Engine**, pick an engine and a strategy.
 5. On **Home**, tap the orb to start.
 
 ## Requirements
@@ -77,16 +77,16 @@ This project stands on the work of others. Thank you to:
 | --- | --- |
 | [bol-van/zapret](https://github.com/bol-van/zapret) | nfqws, the zapret 1 engine |
 | [bol-van/zapret2](https://github.com/bol-van/zapret2) | nfqws2, the zapret 2 engine |
-| [Flowseal/zapret-discord-youtube](https://github.com/Flowseal/zapret-discord-youtube) | zapret 1 strategies |
-| [zapret2-youtube-discord](https://cwdnvtsqdc.zapret.moe/zapretdiscordyoutube/zapret2-youtube-discord) | zapret 2 presets, Lua scripts, lists |
-| [magisk-zapret2](https://cwdnvtsqdc.zapret.moe/zapretdiscordyoutube/magisk-zapret2) | module reference |
-| [vpn-tethering-ultra](https://github.com/JagKubarev/vpn-tethering-ultra) | VPN tethering routing and BPF offload handling |
+| [Flowseal/zapret-discord-youtube](https://github.com/Flowseal/zapret-discord-youtube) | zapret 1/2 strategies |
+| [magisk-zapret2](https://cwdnvtsqdc.zapret.moe/zapretdiscordyoutube/magisk-zapret2) | inspiration for this module, not based on it |
 | [dnscrypt-proxy](https://github.com/DNSCrypt/dnscrypt-proxy) | encrypted DNS proxy |
 | [libsu](https://github.com/topjohnwu/libsu) | root shell access in the app |
-| [tg-ws-proxy-rs](https://github.com/valnesfjord/tg-ws-proxy-rs) | TG WS Proxy |
+| [Flowseal/tg-ws-proxy](https://github.com/Flowseal/tg-ws-proxy) | the original tg-ws-proxy project |
+| [tg-ws-proxy-rs](https://github.com/valnesfjord/tg-ws-proxy-rs) | TG WS Proxy Rust |
+| [vpn-tethering-ultra](https://github.com/JagKubarev/vpn-tethering-ultra) | VPN tethering routing and BPF offload handling |
 | [LiquidGlass](https://github.com/Abdullajon1881/LiquidGlass) | Liquid Glass rendering |
-| [github.akams.cn](https://github.akams.cn/) | GitHub proxy for downloads |
+| [gh-proxy.com](https://gh-proxy.com/) | GitHub proxy used when GitHub is unreachable |
 
 ## License
 
-GPL-3.0-only. See `LICENSE`.
+[GPL-3.0-only](LICENSE).

@@ -29,7 +29,6 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.clickable
@@ -104,9 +103,14 @@ private val GROUPS: List<Pair<String, List<SField>>> = listOf(
     "Engine" to listOf(
         SChoice("ENGINE", "Engine", listOf("nfqws2", "nfqws1")),
         SStrategy("STRATEGY", "Strategy", "ENGINE"),
+        SChoice("YT_WS", "YouTube WS (zapret 2)", listOf("ws-disorder", "ws-fake", "ws-disorder2", "disabled")),
+        SBool("QUIC_ENABLED", "QUIC bypass"),
+        SBool("GAME_FILTER_TCP", "Game filter (TCP)"),
+        SBool("GAME_FILTER_UDP", "Game filter (UDP)"),
         SBoolFor("SMART_MODE", "Smart Mode", "ENGINE", "nfqws1", "Failing domains are added to the smart list automatically"),
         SSmartText("SMART_FAILS", "Failures before adding", "1 to 20 failures"),
         SSmartText("SMART_WINDOW", "Failure window (seconds)", "Failures must happen within this many seconds"),
+        SBool("LOG_ENABLED", "Logging"),
         SZapret1("ZAPRET1_OPTIONS", "Zapret 1 options")
     ),
     "Network" to listOf(
@@ -114,17 +118,10 @@ private val GROUPS: List<Pair<String, List<SField>>> = listOf(
         SIface("IFACE", "Interface"),
         SText("TCP_PORTS", "TCP ports"),
         SText("UDP_PORTS", "UDP ports"),
-        SText("NFQWS_UID", "NFQWS UID (user:group)")
-    ),
-    "Options" to listOf(
-        SBool("QUIC_ENABLED", "QUIC bypass"),
-        SBool("GAME_FILTER_TCP", "Game filter (TCP)"),
-        SBool("GAME_FILTER_UDP", "Game filter (UDP)"),
         SBool("BYPASS_PRIVATE", "Bypass private networks"),
         SBool("BYPASS_VPN", "Bypass VPN"),
         SBool("CONNTRACK_ACCT", "Conntrack accounting"),
-        SBool("BACKUP_LISTS", "Back up lists"),
-        SBool("LOG_ENABLED", "Logging")
+        SText("NFQWS_UID", "NFQWS UID (user:group)")
     ),
     "Startup" to listOf(
         SBool("AUTO_START", "Start engine after boot"),
@@ -147,7 +144,6 @@ private val GROUPS: List<Pair<String, List<SField>>> = listOf(
 private val GROUP_ICONS: Map<String, ImageVector> = mapOf(
     "Engine" to Icons.Filled.Bolt,
     "Network" to Icons.Filled.Wifi,
-    "Options" to Icons.Filled.Tune,
     "Startup" to Icons.Filled.PowerSettingsNew,
     "Network profiles" to Icons.Filled.SwapHoriz
 )
@@ -155,7 +151,9 @@ private val GROUP_ICONS: Map<String, ImageVector> = mapOf(
 private const val BACKUP_TITLE = "Backup"
 private const val APPEARANCE_TITLE = "Appearance"
 
-private val ALL_FIELDS: List<SField> = GROUPS.flatMap { it.second }
+private val BACKUP_FIELDS: List<SField> = listOf(SBool("BACKUP_LISTS", "Back up lists"))
+
+private val ALL_FIELDS: List<SField> = GROUPS.flatMap { it.second } + BACKUP_FIELDS
 
 @Composable
 fun SettingsScreen(onOpen: (Route) -> Unit) {
@@ -253,7 +251,14 @@ fun SettingsScreen(onOpen: (Route) -> Unit) {
 
             when (page) {
                 APPEARANCE_TITLE -> AppearanceEditor()
-                BACKUP_TITLE -> AppCard(Modifier.fillMaxWidth()) { BackupSection(onImported = { reload() }) }
+                BACKUP_TITLE -> {
+                    AppCard(Modifier.fillMaxWidth()) {
+                        BACKUP_FIELDS.forEach { f ->
+                            FieldEditor(f, draft, ifaceOptions, strategies) { key, value -> set(key, value) }
+                        }
+                    }
+                    AppCard(Modifier.fillMaxWidth()) { BackupSection(onImported = { reload() }) }
+                }
                 else -> {
                     val fields = GROUPS.firstOrNull { it.first == page }?.second.orEmpty().filter { fieldVisible(it, draft) }
                     AppCard(Modifier.fillMaxWidth()) {

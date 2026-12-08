@@ -13,13 +13,16 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun Modifier.staggeredEntrance(index: Int): Modifier {
-    val progress = remember { Animatable(0f) }
+    val optimized = LocalAppearance.current.optimized
+    val progress = remember { Animatable(if (optimized) 1f else 0f) }
     LaunchedEffect(Unit) {
-        delay(index * 60L)
-        progress.animateTo(
-            1f,
-            zapretSpring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioLowBouncy)
-        )
+        if (!optimized) {
+            delay(index * 60L)
+            progress.animateTo(
+                1f,
+                zapretSpring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioLowBouncy)
+            )
+        }
     }
     return graphicsLayer {
         val p = progress.value

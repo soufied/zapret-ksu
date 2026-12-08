@@ -1,7 +1,5 @@
 *.zip
-.gitignore
 
-# Gradle
 .gradle/
 **/.gradle/
 build/
@@ -9,7 +7,6 @@ build/
 !gradle/wrapper/gradle-wrapper.jar
 !**/gradle/wrapper/gradle-wrapper.jar
 
-# Kotlin / IntelliJ / Android Studio
 .kotlin/
 **/.kotlin/
 .idea/
@@ -21,11 +18,9 @@ captures/
 .externalNativeBuild/
 .cxx/
 
-# Local configuration (SDK paths, secrets)
 local.properties
 *.local.properties
 
-# Release signing: never commit keys or passwords
 *.jks
 *.keystore
 keystore.properties
@@ -42,7 +37,6 @@ signing.properties
 .env
 .env.*
 
-# Build output and APKs
 dist/
 *.apk
 *.aab
@@ -51,7 +45,6 @@ dist/
 !gradle/wrapper/gradle-wrapper.jar
 !**/gradle/wrapper/gradle-wrapper.jar
 
-# Runtime state and downloaded engines (fetched on the device, never committed)
 run/
 module/run/
 module/zapret1/
@@ -59,7 +52,6 @@ module/zapret2/
 module/bin/*
 !module/bin/README.txt
 
-# Logs and temp files
 *.log
 *.tmp
 *.bak

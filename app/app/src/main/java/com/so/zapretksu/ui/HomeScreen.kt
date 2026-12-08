@@ -329,7 +329,7 @@ private fun HeroSurface(running: Boolean, content: @Composable ColumnScope.() ->
     val glassState = LocalGlassState.current
     if (glass && glassState != null) {
         val motion = rememberLiquidMotion()
-        val heroStyle = GlassHeroStyle.tuned(LocalAppearance.current.tune)
+        val heroStyle = GlassHeroStyle.tuned(LocalAppearance.current.tune, GlassTokens.OptimizedHero)
         val provider: () -> GlassStyle = remember(motion, heroStyle) { { motion.glassStyleFor(heroStyle) } }
         val optimized = LocalAppearance.current.optimized
         Column(

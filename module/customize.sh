@@ -49,7 +49,7 @@ if [ -f "$OLD/config/mirrors.conf" ]; then
     cp -f "$OLD/config/mirrors.conf" "$MODPATH/config/mirrors.conf"
 fi
 if [ -d "$OLD" ]; then
-    ui_print "- Keeping downloaded engines, presets and strategies"
+    ui_print "- Keeping downloaded engines and strategies"
     for d in bin zapret1 zapret2; do
         if [ -d "$OLD/$d" ]; then
             mkdir -p "$MODPATH/$d"
@@ -57,15 +57,16 @@ if [ -d "$OLD" ]; then
         fi
     done
     mkdir -p "$MODPATH/run"
-    for f in nfqws1.version nfqws2.version presets.version dnscrypt.version strategies.version; do
+    for f in nfqws1.version nfqws2.version dnscrypt.version strategies.version strategies1.version; do
         [ -f "$OLD/run/$f" ] && cp -f "$OLD/run/$f" "$MODPATH/run/$f"
     done
     [ -f "$OLD/zapret.log" ] && cp -f "$OLD/zapret.log" "$MODPATH/zapret.log"
 fi
 
 PERSIST=/data/adb/zapret-ksu-data
+rm -rf "$PERSIST/zapret2/presets" "$PERSIST/run/presets.version"
 if [ -d "$PERSIST" ]; then
-    ui_print "- Restoring saved engines, presets, strategies and DNS proxy"
+    ui_print "- Restoring saved engines, strategies and DNS proxy"
     mkdir -p "$MODPATH/bin" "$MODPATH/run"
     for f in "$PERSIST"/bin/*; do
         [ -f "$f" ] || continue
