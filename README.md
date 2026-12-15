@@ -13,10 +13,10 @@ The author does not provide help with setup or configuration. If something does 
 ## Tips
 
 - **Blockcheck.** Run Blockcheck to find a working strategy for your mobile operator.
-- **YouTube.** If videos do not load, try the YT WS mode. You can also try a modified YouTube client such as YT Morphe or similar.
+- **YouTube.** If videos do not load, try the YT WS mode. You can also try a modified YouTube client such as [YT Morphe](https://morphe.software/) or similar.
 - **DNS spoofing.** Use DoH to bypass DNS substitution.
 - **Telegram.** Use TG WS or a free MTProto proxy.
-- **Geo-restricted content.** Use dns.zapret.moe or a similar service. If you use `/etc/hosts`, you can manage entries with AdAway.
+- **Geo-restricted content.** Use [dns.zapret.moe](https://dns.zapret.moe/) or a similar service. If you use `/etc/hosts`, you can manage entries with [AdAway](https://github.com/AdAway/AdAway).
 
 ## Screenshots
 
@@ -35,7 +35,7 @@ The author does not provide help with setup or configuration. If something does 
 - **Whitelist check.** Shows whether you are on a whitelist network and whether zapret is helping.
 - **Per-app routing.** Include or exclude individual apps from the bypass.
 - **Host lists.** Toggle services (YouTube, Discord, Instagram, X and more), add custom domains, and edit, import or export any list.
-- ~~**VPN Tethering.**~~ Wi-Fi hotspot and USB clients leave directly or through the VPN tunnel. The VPN kill-switch fails closed: when the tunnel or its rules are gone, client traffic is dropped, never sent with the real IP. Optional hiding (carrier provisioning skipped, client TTL) and QUIC blocking for Google and selected apps.
+- ~~**VPN Tethering.** Wi-Fi hotspot and USB clients leave directly or through the VPN tunnel. The VPN kill-switch fails closed: when the tunnel or its rules are gone, client traffic is dropped, never sent with the real IP. Optional hiding (carrier provisioning skipped, client TTL) and QUIC blocking for Google and selected apps.~~
 - **Encrypted DNS.** A local DoH proxy (dnscrypt-proxy) with redirects for system DNS.
 - **TG WS Proxy.** A local Telegram MTProto proxy, optionally shared on your Wi-Fi.
 - **Auto network profile.** Separate engine, strategy and interface for Wi-Fi and mobile data.
