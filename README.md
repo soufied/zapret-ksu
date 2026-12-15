@@ -4,6 +4,20 @@ A KernelSU module and companion Android app that bypass DPI blocking with zapret
 
 **Version 1.4.0** · KernelSU · arm64 · Magisk and APatch untested
 
+## Disclaimer
+
+This software is provided "as is", without warranty of any kind. The author is not responsible for how it is used or for any consequences of its use, including blocked access, network problems, data loss or device issues.
+
+The author does not provide help with setup or configuration. If something does not work, it is not the author's responsibility: too many factors can affect the result, such as your mobile operator, firmware, ROM, DPI behavior, DNS settings, other apps and VPNs.
+
+## Tips
+
+- **Blockcheck.** Run Blockcheck to find a working strategy for your mobile operator.
+- **YouTube.** If videos do not load, try the YT WS mode. You can also try a modified YouTube client such as YT Morphe or similar.
+- **DNS spoofing.** Use DoH to bypass DNS substitution.
+- **Telegram.** Use TG WS or a free MTProto proxy.
+- **Geo-restricted content.** Use dns.zapret.moe or a similar service. If you use `/etc/hosts`, you can manage entries with AdAway.
+
 ## Screenshots
 
 <table>
@@ -73,19 +87,19 @@ Needs JDK 17, 21 or 23, the Android SDK, and build-tools for `apksigner`.
 
 zapret KSU stands on the work of these open-source projects. Many thanks to their authors and maintainers.
 
-| Category | Project | Contribution |
-| --- | --- | --- |
-| Engines | [bol-van/zapret](https://github.com/bol-van/zapret) | nfqws, the zapret 1 engine |
-| Engines | [bol-van/zapret2](https://github.com/bol-van/zapret2) | nfqws2, the zapret 2 engine |
-| Strategies | [Flowseal/zapret-discord-youtube](https://github.com/Flowseal/zapret-discord-youtube) | zapret 1 and 2 strategies |
-| DNS | [dnscrypt-proxy](https://github.com/DNSCrypt/dnscrypt-proxy) | encrypted DNS proxy |
-| Networking | [vpn-tethering-ultra](https://github.com/JagKubarev/vpn-tethering-ultra) | VPN tethering routing and BPF offload handling |
-| Telegram | [Flowseal/tg-ws-proxy](https://github.com/Flowseal/tg-ws-proxy) | the original TG WS Proxy project |
-| Telegram | [tg-ws-proxy-rs](https://github.com/valnesfjord/tg-ws-proxy-rs) | TG WS Proxy in Rust |
-| App | [libsu](https://github.com/topjohnwu/libsu) | root shell access in the app |
-| Design | [LiquidGlass](https://github.com/Abdullajon1881/LiquidGlass) | Liquid Glass rendering |
-| Infrastructure | [gh-proxy.com](https://gh-proxy.com/) | proxy used when GitHub is unreachable |
-| Inspiration | [magisk-zapret2](https://git.zapret.moe/zapretdiscordyoutube/magisk-zapret2) | inspiration for this module |
+| Project | Contribution |
+| --- | --- |
+| [bol-van/zapret](https://github.com/bol-van/zapret) | nfqws, the zapret 1 engine |
+| [bol-van/zapret2](https://github.com/bol-van/zapret2) | nfqws2, the zapret 2 engine |
+| [Flowseal/zapret-discord-youtube](https://github.com/Flowseal/zapret-discord-youtube) | zapret 1 and 2 strategies |
+| [dnscrypt-proxy](https://github.com/DNSCrypt/dnscrypt-proxy) | encrypted DNS proxy |
+| [vpn-tethering-ultra](https://github.com/JagKubarev/vpn-tethering-ultra) | VPN tethering routing and BPF offload handling |
+| [Flowseal/tg-ws-proxy](https://github.com/Flowseal/tg-ws-proxy) | the original TG WS Proxy project |
+| [tg-ws-proxy-rs](https://github.com/valnesfjord/tg-ws-proxy-rs) | TG WS Proxy in Rust |
+| [libsu](https://github.com/topjohnwu/libsu) | root shell access in the app |
+| [LiquidGlass](https://github.com/Abdullajon1881/LiquidGlass) | Liquid Glass rendering |
+| [gh-proxy.com](https://gh-proxy.com/) | proxy used when GitHub is unreachable |
+| [magisk-zapret2](https://git.zapret.moe/zapretdiscordyoutube/magisk-zapret2) | inspiration for this module |
 
 ## License
 
