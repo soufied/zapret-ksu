@@ -8,7 +8,7 @@ A KernelSU module and companion Android app that bypass DPI blocking with zapret
 
 This software is provided "as is", without warranty of any kind. The author is not responsible for how it is used or for any consequences of its use, including blocked access, network problems, data loss or device issues.
 
-The author does not provide help with setup or configuration. If something does not work, it is not the author's responsibility: too many factors can affect the result, such as your mobile operator, firmware, ROM, DPI behavior, DNS settings, other apps and VPNs.
+The author does not provide help with setup or configuration. If something does not work, it is not the author's responsibility: too many factors can affect the result, such as your mobile operator, firmware, ROM, IPv4/IPv6, DPI behavior, DNS settings, other apps and VPNs.
 
 ## Tips
 
